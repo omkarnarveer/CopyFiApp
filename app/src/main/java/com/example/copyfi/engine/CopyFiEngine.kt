@@ -891,9 +891,9 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
                 if ("browse" in sess.roles) {
                     loadRemoteShares(sess.peer_host, sess.peer_port, sess.peer_name, silent = true)
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _outboundHandshake.value = null
-                notifyToast("error", "Handshake failed: ${e.message}")
+                notifyToast("error", "Could not connect to device")
             }
         }
     }

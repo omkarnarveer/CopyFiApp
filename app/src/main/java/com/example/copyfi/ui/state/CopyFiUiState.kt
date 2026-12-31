@@ -55,7 +55,7 @@ sealed interface DeviceItem {
         val port: Int = onlineLanDevice?.share_port ?: session.peer_port
         val isOnline: Boolean = onlineLanDevice != null
         val isAndroid: Boolean = onlineLanDevice?.os.equals("Android", ignoreCase = true)
-        override val subtitle: String = if (session.encrypted) "Paired · Encrypted" else "Paired"
+        override val subtitle: String = if (session.encrypted) "Paired · Protected" else "Paired"
         override val badgeText: String = when {
             isActive && isOnline -> "Connected"
             isActive -> "Offline"

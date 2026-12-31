@@ -112,8 +112,8 @@ fun SettingsScreen(
                 SectionHeader("Security & Privacy")
                 Spacer(Modifier.height(6.dp))
                 SettingSwitchRow(
-                    title = "Encrypt transfers",
-                    subtitle = "End-to-end AES-256-GCM between CopyFi devices",
+                    title = "Private transfers",
+                    subtitle = "Automatically protect files sent between CopyFi devices",
                     checked = config.encrypt_transfers,
                     onCheckedChange = { v -> updateCfg { it.copy(encrypt_transfers = v) } },
                 )

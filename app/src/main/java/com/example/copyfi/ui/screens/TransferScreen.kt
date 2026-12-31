@@ -45,15 +45,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,7 +81,6 @@ fun SendScreen(
     onPickMedia: () -> Unit,
     onPickFolder: () -> Unit,
 ) {
-    var noteText by remember { mutableStateOf("") }
     val includedCount = state.stagedCount
     val includedBytes = remember(state.queuedItems) {
         state.queuedItems.filter { it.included }.sumOf { it.size }
@@ -126,7 +121,7 @@ fun SendScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = if (active.encrypted) "Connected · Encrypted" else "Connected",
+                                text = if (active.encrypted) "Connected · Protected" else "Connected",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -271,21 +266,9 @@ fun SendScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(
-                        value = noteText,
-                        onValueChange = { noteText = it },
-                        label = { Text("Add a note (optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = {
-                            val msg = noteText
-                            noteText = ""
-                            onAction(CopyFiAction.SendQueue(msg))
-                        },
+                        onClick = { onAction(CopyFiAction.SendQueue()) },
                         enabled = includedCount > 0 && activeTargetName != null,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -345,8 +328,6 @@ fun SendScreen(
                 CleanDeviceCard(
                     item = item,
                     hasStagedItems = includedCount > 0,
-                    noteText = noteText,
-                    onClearNote = { noteText = "" },
                     onAction = onAction,
                 )
             }
@@ -385,8 +366,6 @@ private fun HeroPickerTile(
 private fun CleanDeviceCard(
     item: DeviceItem,
     hasStagedItems: Boolean,
-    noteText: String,
-    onClearNote: () -> Unit,
     onAction: (CopyFiAction) -> Unit,
 ) {
     val icon = when (item) {
@@ -443,11 +422,7 @@ private fun CleanDeviceCard(
                 ) {
                     if (hasStagedItems) {
                         Button(
-                            onClick = {
-                                val msg = noteText
-                                onClearNote()
-                                onAction(CopyFiAction.SendQueueToPaired(item.session, msg))
-                            },
+                            onClick = { onAction(CopyFiAction.SendQueueToPaired(item.session)) },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         ) {
                             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(15.dp))

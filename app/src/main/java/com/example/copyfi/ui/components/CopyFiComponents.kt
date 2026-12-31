@@ -190,7 +190,7 @@ fun CopyFiConnectionStrip(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = if (s.encrypted) "Connected · Encrypted" else "Connected",
+                            text = if (s.encrypted) "Connected · Protected" else "Connected",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -476,7 +476,7 @@ fun TransferJobCard(
                 modifier = Modifier.weight(1f),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (job.encrypted) StatusTag("AES-256", TagTone.Ok)
+                if (job.encrypted) StatusTag("Protected", TagTone.Ok)
                 if (resumableMode) StatusTag(job.status.uppercase(), TagTone.Warn)
                 else StatusTag(job.transport.uppercase(), TagTone.Blue)
             }
@@ -644,7 +644,7 @@ fun SasCodeBox(sasCode: String, encrypted: Boolean) {
             )
             Spacer(Modifier.height(4.dp))
             StatusTag(
-                text = if (encrypted) "AES-256-GCM Encrypted Session" else "HMAC-SHA256 Authenticated",
+                text = if (encrypted) "Private Encrypted Connection" else "Verified Connection",
                 tone = if (encrypted) TagTone.Ok else TagTone.Blue,
             )
         }
