@@ -4,6 +4,13 @@ Fast, private, local-network file sharing for Android — built with **Jetpack C
 
 Share files, photos, folders, and text between Android phones, CopyFi Desktop, or any device with a web browser on the same Wi-Fi or hotspot — no cloud, no account, and no extra Bluetooth permissions required.
 
+## Download & Install
+
+- **Latest Release (`v1.0.0`)**: [GitHub Releases](https://github.com/omkarnarveer/CopyFiApp/releases/tag/v1.0.0)
+- **Signed APK**: [CopyFi-v1.0.0.apk](https://github.com/omkarnarveer/CopyFiApp/releases/download/v1.0.0/CopyFi-v1.0.0.apk) (`23.0 MB`, Android 8.0+ / API 26+)
+- **APK SHA-256**: `e258be88db1685d63e47f85a0c8b7741514bdec920a07468cddd64808955ee8c`
+- **Signing Certificate SHA-256** (APK Signature Scheme v2 & v3, RSA 2048-bit): `9105c0d6945f7c8fa6590fc3fd937a9109f89595017645110b2cbcc13df334f6`
+
 ## Features
 
 - **Automatic Local Discovery**: Finds nearby CopyFi devices over UDP multicast/broadcast and Android NSD (`_copyfi._tcp.`), with manual IP and QR-code fallback.
