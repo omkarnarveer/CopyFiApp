@@ -2,7 +2,7 @@ package com.example.copyfi
 
 object CopyFiConstants {
     const val APP_NAME = "CopyFi"
-    const val APP_VERSION = "1.0.0"
+    const val APP_VERSION = "1.0.1"
     const val PROTOCOL_VERSION = 1
 
     const val DEFAULT_DISCOVERY_PORT = 38525

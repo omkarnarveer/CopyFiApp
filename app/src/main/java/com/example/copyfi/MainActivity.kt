@@ -255,9 +255,9 @@ fun CopyFiRootScreen(
                     )
                 } else {
                     val statusSubtitle = when {
-                        state.activeSession != null -> "Paired · ${state.activeSession.peer_name}"
-                        state.primaryIp != "127.0.0.1" -> "Ready · ${state.primaryIp}"
-                        else -> "Connect to a network to share"
+                        state.activeSession != null -> "Connected · ${state.activeSession.peer_name}"
+                        state.primaryIp != "127.0.0.1" -> "Ready to share"
+                        else -> "Waiting for network"
                     }
                     TopAppBar(
                         title = {
@@ -293,7 +293,7 @@ fun CopyFiRootScreen(
                     state.pendingWebApprovals.firstOrNull()?.let { req ->
                         CopyFiAlertStrip(
                             tone = TagTone.Blue,
-                            message = "${req.name} (${req.ip}) wants to connect",
+                            message = "${req.name} wants to connect",
                             primaryLabel = "Allow",
                             onPrimary = { viewModel.dispatch(CopyFiAction.DecideWebApproval(req.client_id, true)) },
                             secondaryLabel = "Deny",

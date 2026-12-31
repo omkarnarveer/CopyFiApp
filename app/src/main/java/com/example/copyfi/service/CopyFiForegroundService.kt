@@ -83,7 +83,7 @@ class CopyFiForegroundService : Service() {
         }
         val notif = buildNotification(
             title = "CopyFi ready",
-            text = "Ready on ${engine.primaryIp.value}",
+            text = "Ready to send or receive files",
             activeCount = engine.activeTransfers.value.size,
             resumableCount = engine.resumableTransfers.value.size,
         )
@@ -106,28 +106,26 @@ class CopyFiForegroundService : Service() {
         stateJob?.cancel()
         stateJob = scope.launch {
             kotlinx.coroutines.flow.combine(
-                engine.primaryIp,
-                engine.actualSharePort,
                 engine.activeTransfers,
                 engine.resumableTransfers,
                 engine.pairedSessions,
-            ) { ip, port, active, resumable, sessions ->
+            ) { active, resumable, sessions ->
                 val activeFirst = active.firstOrNull()
                 val title = when {
                     activeFirst != null -> {
                         val dir = if (activeFirst.direction == "incoming") "Receiving" else "Sending"
                         "$dir ${activeFirst.file_count} item(s)"
                     }
-                    sessions.isNotEmpty() -> "CopyFi · Paired with ${sessions.first().peer_name}"
-                    else -> "CopyFi running in background"
+                    sessions.isNotEmpty() -> "CopyFi · Connected to ${sessions.first().peer_name}"
+                    else -> "CopyFi ready"
                 }
                 val text = when {
                     activeFirst != null -> {
                         val pct = if (activeFirst.total_bytes > 0) ((activeFirst.bytes_done * 100L) / activeFirst.total_bytes).toInt() else 0
                         "$pct% · ${PathUtils.formatBytes(activeFirst.bytes_done)} / ${PathUtils.formatBytes(activeFirst.total_bytes)} · ${PathUtils.formatSpeed(activeFirst.speed)}"
                     }
-                    resumable.isNotEmpty() -> "$ip:$port · ${resumable.size} paused transfer(s) ready to resume"
-                    else -> "Ready on ${ip} · Open to send or receive"
+                    resumable.isNotEmpty() -> "${resumable.size} paused transfer(s) ready to resume"
+                    else -> "Ready to send or receive files"
                 }
                 Triple(title, text, Pair(active.size, resumable.size))
             }.collect { (title, text, counts) ->

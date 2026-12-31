@@ -1,8 +1,10 @@
 package com.example.copyfi.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.Button
@@ -53,19 +56,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.copyfi.ui.components.CopyFiCard
 import com.example.copyfi.ui.components.EmptyStateCard
 import com.example.copyfi.ui.components.SectionHeader
+import com.example.copyfi.ui.components.StatusDot
 import com.example.copyfi.ui.components.StatusTag
 import com.example.copyfi.ui.state.CopyFiAction
 import com.example.copyfi.ui.state.CopyFiModalState
 import com.example.copyfi.ui.state.CopyFiUiState
 import com.example.copyfi.ui.state.DeviceItem
+import com.example.copyfi.ui.theme.CopyFiBlue
+import com.example.copyfi.ui.theme.CopyFiOk
+import com.example.copyfi.ui.theme.CopyFiTeal
 import com.example.copyfi.util.PathUtils
 
 @Composable
@@ -92,169 +101,221 @@ fun SendScreen(
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 1. Clean picker card
-        item {
-            CopyFiCard {
-                SectionHeader(
-                    title = "Send",
-                    subtitle = if (includedCount > 0) {
-                        "$includedCount selected · ${PathUtils.formatBytes(includedBytes)}"
-                    } else {
-                        "Pick files, photos, folders, or text to share"
-                    },
-                    trailing = {
-                        TextButton(
-                            onClick = { onAction(CopyFiAction.OpenModal(CopyFiModalState.SendText)) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        ) {
-                            Icon(Icons.Default.TextFields, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Text")
-                        }
-                    },
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(
+        // 1. Compact connected device banner with explicit Disconnect
+        state.activeSession?.let { active ->
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = CopyFiOk.copy(alpha = 0.09f),
+                    border = BorderStroke(1.dp, CopyFiOk.copy(alpha = 0.30f)),
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PickerTile(
-                        icon = Icons.Default.FileOpen,
-                        label = "Files",
-                        modifier = Modifier.weight(1f),
-                        onClick = onPickFiles,
-                    )
-                    PickerTile(
-                        icon = Icons.Default.PhotoLibrary,
-                        label = "Photos",
-                        modifier = Modifier.weight(1f),
-                        onClick = onPickMedia,
-                    )
-                    PickerTile(
-                        icon = Icons.Default.CreateNewFolder,
-                        label = "Folder",
-                        modifier = Modifier.weight(1f),
-                        onClick = onPickFolder,
-                    )
-                }
-
-                if (state.queuedItems.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "Selected ($includedCount)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                )
-                                TextButton(
-                                    onClick = { onAction(CopyFiAction.ClearQueue) },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                ) {
-                                    Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("Clear")
-                                }
-                            }
-                            for (q in state.queuedItems.take(20)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Checkbox(
-                                        checked = q.included,
-                                        onCheckedChange = { onAction(CopyFiAction.ToggleQueueItem(q.id)) },
-                                        modifier = Modifier.size(30.dp),
-                                    )
-                                    Icon(
-                                        if (q.isDir) Icons.Default.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(17.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            q.relPath,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        Text(
-                                            PathUtils.formatBytes(q.size),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { onAction(CopyFiAction.RemoveQueueItem(q.id)) },
-                                        modifier = Modifier.size(28.dp),
-                                    ) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
-                            if (state.queuedItems.size > 20) {
-                                Text(
-                                    "+ ${state.queuedItems.size - 20} more item(s)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            OutlinedTextField(
-                                value = noteText,
-                                onValueChange = { noteText = it },
-                                label = { Text("Add a note (optional)") },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                        StatusDot(CopyFiOk)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = active.peer_name,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Button(
-                                onClick = {
-                                    val msg = noteText
-                                    noteText = ""
-                                    onAction(CopyFiAction.SendQueue(msg))
-                                },
-                                enabled = includedCount > 0 && activeTargetName != null,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    if (activeTargetName != null) "Send to $activeTargetName"
-                                    else "Select a device below to send",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                            Text(
+                                text = if (active.encrypted) "Connected · Encrypted" else "Connected",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onAction(CopyFiAction.UnpairSession(active.session_id)) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Disconnect", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
             }
         }
 
-        // 2. Nearby & Paired Devices section
+        // 2. Fresh EasyShare-inspired hero picker card
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(CopyFiBlue, CopyFiTeal)))
+                    .padding(16.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Send Files",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                            Text(
+                                text = if (includedCount > 0) {
+                                    "$includedCount selected · ${PathUtils.formatBytes(includedBytes)}"
+                                } else {
+                                    "Fast, private local transfer"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.88f),
+                            )
+                        }
+                        Surface(
+                            onClick = { onAction(CopyFiAction.OpenModal(CopyFiModalState.SendText)) },
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.White.copy(alpha = 0.2f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(Icons.Default.TextFields, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                Text("Text", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        HeroPickerTile(Icons.Default.FileOpen, "Files", Modifier.weight(1f), onPickFiles)
+                        HeroPickerTile(Icons.Default.PhotoLibrary, "Photos", Modifier.weight(1f), onPickMedia)
+                        HeroPickerTile(Icons.Default.CreateNewFolder, "Folder", Modifier.weight(1f), onPickFolder)
+                    }
+                }
+            }
+        }
+
+        // 3. Staged selection (automatically cleared right after sending!)
+        if (state.queuedItems.isNotEmpty()) {
+            item {
+                CopyFiCard(contentPadding = 12.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Ready to send ($includedCount)",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        TextButton(
+                            onClick = { onAction(CopyFiAction.ClearQueue) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        ) {
+                            Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text("Clear")
+                        }
+                    }
+                    for (q in state.queuedItems.take(20)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = q.included,
+                                onCheckedChange = { onAction(CopyFiAction.ToggleQueueItem(q.id)) },
+                                modifier = Modifier.size(30.dp),
+                            )
+                            Icon(
+                                if (q.isDir) Icons.Default.Folder else Icons.AutoMirrored.Filled.InsertDriveFile,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    q.relPath,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    PathUtils.formatBytes(q.size),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IconButton(
+                                onClick = { onAction(CopyFiAction.RemoveQueueItem(q.id)) },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Remove", modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                    if (state.queuedItems.size > 20) {
+                        Text(
+                            "+ ${state.queuedItems.size - 20} more item(s)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = { noteText = it },
+                        label = { Text("Add a note (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = {
+                            val msg = noteText
+                            noteText = ""
+                            onAction(CopyFiAction.SendQueue(msg))
+                        },
+                        enabled = includedCount > 0 && activeTargetName != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (activeTargetName != null) "Send to $activeTargetName"
+                            else "Select a device below",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+
+        // 4. Nearby Devices (zero IPs or ports displayed)
         item {
             SectionHeader(
                 title = "Nearby Devices",
-                subtitle = if (state.scanning) "Looking for devices on your network…"
+                subtitle = if (state.scanning) "Looking for nearby devices…"
                 else "Tap a device to connect or send",
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(
-                            onClick = { onAction(CopyFiAction.OpenModal(CopyFiModalState.ConnectIp)) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        ) { Text("IP") }
+                        IconButton(
+                            onClick = { onAction(CopyFiAction.OpenModal(CopyFiModalState.QrScanner)) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan QR")
+                        }
                         IconButton(
                             onClick = { onAction(CopyFiAction.ScanLan) },
                             modifier = Modifier.size(34.dp),
@@ -274,7 +335,7 @@ fun SendScreen(
                 EmptyStateCard(
                     icon = Icons.Default.Devices,
                     title = "No Devices Found Yet",
-                    subtitle = "Make sure the other device is on the same network with CopyFi open, or scan its QR code.",
+                    subtitle = "Open CopyFi on the other device on the same network, or scan its QR code.",
                     actionLabel = "Scan Again",
                     onAction = { onAction(CopyFiAction.ScanLan) },
                 )
@@ -294,7 +355,7 @@ fun SendScreen(
 }
 
 @Composable
-private fun PickerTile(
+private fun HeroPickerTile(
     icon: ImageVector,
     label: String,
     modifier: Modifier = Modifier,
@@ -302,20 +363,20 @@ private fun PickerTile(
 ) {
     Surface(
         modifier = modifier
-            .height(78.dp)
+            .height(74.dp)
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+        color = Color.White.copy(alpha = 0.2f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f)),
     ) {
         Column(
             modifier = Modifier.padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.height(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.height(5.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
         }
     }
 }
@@ -364,8 +425,7 @@ private fun CleanDeviceCard(
                 }
                 Text(
                     text = item.subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -398,7 +458,7 @@ private fun CleanDeviceCard(
                         FilledTonalButton(
                             onClick = { onAction(CopyFiAction.SelectSession(item.session.session_id)) },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        ) { Text("Use") }
+                        ) { Text("Select") }
                     }
                     if ("browse" in item.session.roles) {
                         OutlinedButton(
@@ -411,16 +471,13 @@ private fun CleanDeviceCard(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(
+                    OutlinedButton(
                         onClick = { onAction(CopyFiAction.UnpairSession(item.session.session_id)) },
-                        modifier = Modifier.size(34.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
-                        Icon(
-                            Icons.Default.LinkOff,
-                            contentDescription = "Disconnect",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Disconnect", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -449,7 +506,11 @@ private fun CleanDeviceCard(
                     OutlinedButton(
                         onClick = { onAction(CopyFiAction.DisconnectWebClient(item.device.ip)) },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) { Text("Disconnect") }
+                    ) {
+                        Icon(Icons.Default.LinkOff, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Disconnect", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }

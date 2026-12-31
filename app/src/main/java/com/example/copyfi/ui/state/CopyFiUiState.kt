@@ -55,13 +55,9 @@ sealed interface DeviceItem {
         val port: Int = onlineLanDevice?.share_port ?: session.peer_port
         val isOnline: Boolean = onlineLanDevice != null
         val isAndroid: Boolean = onlineLanDevice?.os.equals("Android", ignoreCase = true)
-        override val subtitle: String = buildString {
-            append(host)
-            if (session.encrypted) append(" · Encrypted")
-            if (session.sas_code.isNotBlank()) append(" · ${session.sas_code}")
-        }
+        override val subtitle: String = if (session.encrypted) "Paired · Encrypted" else "Paired"
         override val badgeText: String = when {
-            isActive && isOnline -> "Ready"
+            isActive && isOnline -> "Connected"
             isActive -> "Offline"
             isOnline -> "Online"
             else -> "Saved"
@@ -79,7 +75,7 @@ sealed interface DeviceItem {
     ) : DeviceItem {
         override val stableKey: String = "lan_${device.ip}_${device.device_id}"
         override val name: String = device.name
-        override val subtitle: String = "${device.ip} · ${device.os.ifBlank { "Device" }}"
+        override val subtitle: String = "${device.os.ifBlank { "Device" }} · Ready to pair"
         override val badgeText: String = "Nearby"
         override val badgeTone: TagTone = TagTone.Blue
         override val isActive: Boolean = false
@@ -90,7 +86,7 @@ sealed interface DeviceItem {
     ) : DeviceItem {
         override val stableKey: String = "web_${device.ip}_${device.client_id}"
         override val name: String = device.name
-        override val subtitle: String = "${device.ip} · Web browser"
+        override val subtitle: String = "Web browser"
         override val badgeText: String = if (device.active_transfer) "Sending" else "Browser"
         override val badgeTone: TagTone = TagTone.Ok
         override val isActive: Boolean = true

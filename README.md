@@ -6,18 +6,18 @@ Share files, photos, folders, and text between Android phones, CopyFi Desktop, o
 
 ## Download & Install
 
-- **Latest Release (`v1.0.0`)**: [GitHub Releases](https://github.com/omkarnarveer/CopyFiApp/releases/tag/v1.0.0)
-- **Signed APK**: [CopyFi-v1.0.0.apk](https://github.com/omkarnarveer/CopyFiApp/releases/download/v1.0.0/CopyFi-v1.0.0.apk) (`23.0 MB`, Android 8.0+ / API 26+)
-- **APK SHA-256**: `e258be88db1685d63e47f85a0c8b7741514bdec920a07468cddd64808955ee8c`
+- **Latest Release (`v1.0.1`)**: [GitHub Releases](https://github.com/omkarnarveer/CopyFiApp/releases/tag/v1.0.1)
+- **Signed APK**: [CopyFi-v1.0.1.apk](https://github.com/omkarnarveer/CopyFiApp/releases/download/v1.0.1/CopyFi-v1.0.1.apk) (`23.0 MB`, Android 8.0+ / API 26+)
+- **APK SHA-256**: `69c2493cb3c3a7e613695d841846e46eb83d0e8f1b94b628236c17039c2b57e4`
 - **Signing Certificate SHA-256** (APK Signature Scheme v2 & v3, RSA 2048-bit): `9105c0d6945f7c8fa6590fc3fd937a9109f89595017645110b2cbcc13df334f6`
 
 ## Features
 
-- **Automatic Local Discovery**: Finds nearby CopyFi devices over UDP multicast/broadcast and Android NSD (`_copyfi._tcp.`), with manual IP and QR-code fallback.
+- **Automatic Local Discovery**: Finds nearby CopyFi devices over UDP multicast/broadcast and Android NSD (`_copyfi._tcp.`), with QR-code pairing.
 - **Clean 3-Tab Experience**:
-  - **Send**: Pick files, photos, folders, or text snippets and send directly to any paired or nearby device.
-  - **Receive**: Ready-to-receive screen with a scannable QR code (**Web Drop**) so browsers can send and download without installing the app.
-  - **History**: Live transfer progress (speed, ETA, pause/resume, cancel) and completed transfer history.
+  - **Send**: Pick files, photos, folders, or text snippets; sent items clear automatically once queued, and connected devices offer an explicit **Disconnect** button.
+  - **Receive**: Minimal waiting screen with a clean scannable QR code (**Web Drop**) showing only your device name — no IPs, ports, or raw URLs exposed on screen.
+  - **History**: Live transfer progress (speed, ETA, pause/resume, cancel) and completed transfer history with friendly folder names.
 - **End-to-End Security**:
   - RFC 3526 Group 14 **DH-2048** key exchange + **HKDF-SHA256** + 6-digit **SAS verification code**.
   - **HMAC-SHA256** request authentication and **AES-256-GCM** encrypted resumable 1 MiB transfer blocks.

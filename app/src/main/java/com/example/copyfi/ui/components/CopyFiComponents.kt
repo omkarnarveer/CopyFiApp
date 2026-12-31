@@ -184,13 +184,13 @@ fun CopyFiConnectionStrip(
                     val s = state.session
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "${s.peer_name} (${s.peer_host})",
+                            text = s.peer_name,
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "Paired · Code ${s.sas_code} · ${if (s.encrypted) "AES-256-GCM" else "HMAC"}",
+                            text = if (s.encrypted) "Connected · Encrypted" else "Connected",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -200,13 +200,13 @@ fun CopyFiConnectionStrip(
                     OutlinedButton(
                         onClick = { onDisconnect(s.session_id) },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                    ) { Text("Unpair", style = MaterialTheme.typography.labelSmall) }
+                    ) { Text("Disconnect", style = MaterialTheme.typography.labelSmall) }
                 }
                 is ConnectionBannerState.WebDrop -> {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Web Drop: ${state.client.name} (${state.client.ip})", style = MaterialTheme.typography.labelLarge)
+                        Text(state.client.name, style = MaterialTheme.typography.labelLarge)
                         Text(
-                            "Browser session active · ready to exchange",
+                            "Web browser connected",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -475,12 +475,12 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
 
                 val peer = discovery.probeHost(host, port, timeoutMs = 2500, manual = true)
                 if (peer != null) {
-                    notifyToast("success", "Found CopyFi on ${peer.device_name} ($host:$port)")
+                    notifyToast("success", "Found ${peer.device_name}")
                     if (autoPair) {
                         val existing = findSessionFor(peer.host, peer.share_port, peer.device_id)
                         if (existing != null) {
                             setActiveSession(existing.session_id)
-                            notifyToast("info", "Already paired with ${peer.device_name}")
+                            notifyToast("info", "Already connected to ${peer.device_name}")
                         } else {
                             initiateHandshake(peer.host, peer.share_port)
                         }
@@ -489,10 +489,10 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
                         connectWebDropClient(host, port, pin)
                     }
                 } else {
-                    notifyToast("error", "Could not reach CopyFi at $host:$port")
+                    notifyToast("error", "Could not reach that device")
                 }
-            } catch (e: Exception) {
-                notifyToast("error", e.message ?: "Connection failed")
+            } catch (_: Exception) {
+                notifyToast("error", "Connection failed")
             }
         }
     }
@@ -635,7 +635,7 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         )
         pendingWebApprovalsMap[cleanCid] = req
         _pendingWebApprovals.value = pendingWebApprovalsMap.values.filter { it.status == "pending" }
-        notifyToast("info", "${req.name} ($ip) wants to connect via Web Drop")
+        notifyToast("info", "${req.name} wants to connect")
         return mapOf("ok" to true, "status" to "pending")
     }
 
@@ -786,8 +786,8 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         )
         pendingHandshakeMap[sessionId] = hs
         refreshPendingHandshakes()
-        postAlertNotification("CopyFi Pairing Request", "$peerName wants to pair (Code ${secrets.sasCode})")
-        notifyToast("info", "Pairing request from $peerName · Code ${secrets.sasCode}")
+        postAlertNotification("CopyFi Pairing Request", "$peerName wants to connect")
+        notifyToast("info", "Pairing request from $peerName")
 
         return mapOf(
             "session_id" to sessionId,
@@ -851,8 +851,8 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         _pairedSessions.value = sessionStore.listAll()
         _activeSessionId.value = saved.session_id
         rebuildLanDevices()
-        addLog("ok", "Paired securely with ${hs.initiator_name} (Code ${hs.sas_code})")
-        notifyToast("success", "Securely paired with ${hs.initiator_name} (${hs.sas_code})")
+        addLog("ok", "Paired securely with ${hs.initiator_name}")
+        notifyToast("success", "Connected to ${hs.initiator_name}")
         if ("browse" in roles) {
             loadRemoteShares(saved.peer_host, saved.peer_port, saved.peer_name, silent = true)
         }
@@ -886,8 +886,8 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
                 _pairedSessions.value = sessionStore.listAll()
                 _activeSessionId.value = sess.session_id
                 rebuildLanDevices()
-                addLog("ok", "Connected & paired with ${sess.peer_name} (Code ${sess.sas_code})")
-                notifyToast("success", "Paired with ${sess.peer_name} · Code ${sess.sas_code}")
+                addLog("ok", "Connected & paired with ${sess.peer_name}")
+                notifyToast("success", "Connected to ${sess.peer_name}")
                 if ("browse" in sess.roles) {
                     loadRemoteShares(sess.peer_host, sess.peer_port, sess.peer_name, silent = true)
                 }
@@ -1375,6 +1375,11 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         _queuedItems.value = _queuedItems.value.filterNot { it.id == id }
     }
 
+    fun removeQueuedItems(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        _queuedItems.value = _queuedItems.value.filterNot { it.id in ids }
+    }
+
     fun clearQueue() {
         _queuedItems.value = emptyList()
     }
@@ -1444,6 +1449,7 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
                     files = manifest.toMutableList(),
                 )
                 jobStore.put(job, forceFlush = true)
+                removeQueuedItems(items.map { it.id }.toSet())
                 launchPushWorker(job, sess)
             } catch (e: Exception) {
                 notifyToast("error", e.message ?: "Failed starting transfer")
@@ -1837,13 +1843,15 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
             )
             webInboxStore.put(item)
             webInboxTransferMap[tid] = itemId
+            removeQueuedItems(items.map { it.id }.toSet())
             publishWebEvent(
                 "inbox_item",
                 mapOf("target_ip" to targetIp, "target_client_id" to targetClientId, "item" to serializeWebInboxItem(item)),
                 targetIp,
                 targetClientId,
             )
-            notifyToast("success", "Ready for Web Drop ($label): ${files.size} item(s) (${PathUtils.formatBytes(totalBytes)})")
+            val safeLabel = if (label.matches(Regex("""^\d{1,3}(\.\d{1,3}){3}$"""))) "Browser" else label
+            notifyToast("success", "Ready for $safeLabel: ${files.size} item(s)")
         }
     }
 

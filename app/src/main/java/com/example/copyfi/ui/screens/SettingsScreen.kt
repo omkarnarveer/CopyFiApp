@@ -8,7 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -23,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.copyfi.model.AppConfig
@@ -40,6 +47,12 @@ fun SettingsScreen(
 ) {
     var deviceName by remember(config.device_name) { mutableStateOf(config.device_name) }
     var pinCode by remember(config.pin_code) { mutableStateOf(config.pin_code) }
+    var showPin by remember { mutableStateOf(false) }
+
+    val friendlyFolder = remember(config.receive_dir) {
+        val name = config.receive_dir.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\')
+        if (name.isBlank()) "Downloads" else "Downloads / $name"
+    }
 
     val hasPendingEdits = deviceName != config.device_name || pinCode != config.pin_code
     fun updateCfg(transform: (AppConfig) -> AppConfig) = onAction(CopyFiAction.UpdateConfig(transform))
@@ -68,10 +81,10 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        config.receive_dir,
+                        friendlyFolder,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -112,7 +125,7 @@ fun SettingsScreen(
                 )
                 SettingSwitchRow(
                     title = "Require PIN for browser drops",
-                    subtitle = "Protect the QR link with a PIN code",
+                    subtitle = "Protect the QR link with a private PIN",
                     checked = config.require_pin,
                     onCheckedChange = { v -> updateCfg { it.copy(require_pin = v) } },
                 )
@@ -126,8 +139,17 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = pinCode,
                             onValueChange = { pinCode = it.take(12) },
-                            label = { Text("PIN (4–12 characters)") },
+                            label = { Text("PIN") },
                             singleLine = true,
+                            visualTransformation = if (showPin) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showPin = !showPin }) {
+                                    Icon(
+                                        if (showPin) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = if (showPin) "Hide PIN" else "Show PIN",
+                                    )
+                                }
+                            },
                             modifier = Modifier.weight(1f),
                         )
                         OutlinedButton(

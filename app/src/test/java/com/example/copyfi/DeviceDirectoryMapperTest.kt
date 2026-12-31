@@ -72,7 +72,7 @@ class DeviceDirectoryMapperTest {
         val pairedFirst = unified[0] as DeviceItem.PairedLanPeer
         assertTrue(pairedFirst.isActive)
         assertTrue(pairedFirst.isOnline)
-        assertEquals("Ready", pairedFirst.badgeText)
+        assertEquals("Connected", pairedFirst.badgeText)
 
         val pairedSecond = unified[1] as DeviceItem.PairedLanPeer
         assertEquals("Saved", pairedSecond.badgeText)

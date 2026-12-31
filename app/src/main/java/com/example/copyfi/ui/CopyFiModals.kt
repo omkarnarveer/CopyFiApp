@@ -86,7 +86,7 @@ fun InboundHandshakeDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "${hs.initiator_name} (${hs.initiator_host}) wants to establish a secure DH-2048 connection.",
+                    "${hs.initiator_name} wants to connect securely.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 SasCodeBox(hs.sas_code, hs.encrypted)
@@ -144,7 +144,7 @@ fun OutboundHandshakeDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Ask ${state.peerName} (${state.peerHost}) to confirm this 6-digit code and click Accept:",
+                    "Confirm this code matches on ${state.peerName} and tap Accept:",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 SasCodeBox(state.sasCode, state.encrypted)
@@ -188,9 +188,9 @@ fun IncomingOfferDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Incoming Transfer Offer", style = MaterialTheme.typography.titleMedium)
+                Text("Incoming Transfer", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${offer.senderName} (${offer.senderHost}) wants to send ${offer.fileCount} item(s) — ${PathUtils.formatBytes(offer.totalBytes)}",
+                    "${offer.senderName} wants to send ${offer.fileCount} item(s) — ${PathUtils.formatBytes(offer.totalBytes)}",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -208,18 +208,17 @@ fun IncomingOfferDialog(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
+                    val friendlyDest = destDir.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { "Downloads" }
                     Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Destination Folder:", style = MaterialTheme.typography.titleSmall)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            OutlinedTextField(
-                                value = destDir,
-                                onValueChange = { destDir = it },
-                                singleLine = true,
+                        Text("Save to", style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = friendlyDest,
+                                style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f),
-                                textStyle = MaterialTheme.typography.bodySmall,
                             )
-                            OutlinedButton(onClick = onBrowseDest, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
-                                Text("Browse")
+                            OutlinedButton(onClick = onBrowseDest, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                                Text("Change")
                             }
                         }
                         if (storageVolumes.isNotEmpty()) {
@@ -367,7 +366,7 @@ fun ReceiveChoiceDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    if (activeSession != null) "Connected to: ${activeSession.peer_name} (${activeSession.peer_host})"
+                    if (activeSession != null) "Connected to: ${activeSession.peer_name}"
                     else "Ready to receive from any paired peer or Web Drop browser.",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
@@ -416,15 +415,14 @@ fun ConnectIpDialog(
     var input by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Connect by IP Address") },
+        title = { Text("Connect Manually") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Enter the CopyFi PC's IP address (or IP:Port) shown in its top bar:", style = MaterialTheme.typography.bodySmall)
+                Text("Enter the address shown on the other device:", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    label = { Text("IP Address or Host") },
-                    placeholder = { Text("192.168.1.25:38526") },
+                    label = { Text("Device address") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

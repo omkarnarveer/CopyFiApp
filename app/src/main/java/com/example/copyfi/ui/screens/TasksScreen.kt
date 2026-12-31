@@ -153,8 +153,9 @@ fun HistoryScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (h.dest_dir.isNotBlank() && h.direction == "incoming") {
+                        val folderName = h.dest_dir.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifBlank { "Downloads" }
                         Text(
-                            "Saved to ${h.dest_dir}",
+                            "Saved to $folderName",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

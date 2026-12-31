@@ -163,8 +163,7 @@ fun QrScannerDialog(
                 OutlinedTextField(
                     value = manualUrl,
                     onValueChange = { manualUrl = it },
-                    label = { Text("Or paste CopyFi URL / IP:Port") },
-                    placeholder = { Text("http://192.168.1.25:38526/?pin=123456") },
+                    label = { Text("Or paste connection link") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
