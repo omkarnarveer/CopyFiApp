@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a84ff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="CopyFi" />
+  <title>CopyFi Web Drop</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.png" />
+  <link rel="stylesheet" href="/webdrop.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="hdr">
+      <div class="hdr-brand">
+        <img src="/favicon.png" alt="CopyFi" class="logo" />
+        <div class="hdr-meta">
+          <div class="title">CopyFi Web Drop</div>
+          <div class="sub" id="hostName">Connecting…</div>
+        </div>
+      </div>
+      <span class="pill" id="connPill">Wi-Fi/LAN</span>
+    </header>
+
+    <!-- Disconnected Banner -->
+    <section class="card warn-card hidden" id="disconnectedCard">
+      <h2>Disconnected by PC</h2>
+      <p class="muted">The PC disconnected this device. Tap below or rescan the QR code to reconnect.</p>
+      <button type="button" class="btn primary" id="btnReconnect">Reconnect</button>
+    </section>
+
+    <!-- Approval Gate (shown only when PC enables one-tap approval) -->
+    <section class="card hidden" id="approvalCard">
+      <h2>Waiting for Approval on PC</h2>
+      <p class="muted" id="approvalMsg">Approve this phone once on the PC inside CopyFi to connect.</p>
+      <div class="row">
+        <button type="button" class="btn primary" id="btnCheckApproval">Check Again</button>
+      </div>
+    </section>
+
+    <!-- PIN Gate -->
+    <section class="card hidden" id="pinCard">
+      <h2>PIN Required</h2>
+      <p class="muted">Enter the PIN shown inside CopyFi on the PC.</p>
+      <div class="row">
+        <input type="text" id="pinInput" class="input mono" placeholder="Enter PIN" inputmode="numeric" />
+        <button type="button" class="btn primary" id="btnPinUnlock">Unlock</button>
+      </div>
+      <div class="err-msg hidden" id="pinErr"></div>
+    </section>
+
+    <!-- Main App -->
+    <div id="mainPanels" class="stack hidden">
+      <!-- Live Incoming Alert Banner (shown on Share tab when PC sends something) -->
+      <button type="button" class="alert-banner hidden" id="incomingBanner">
+        <span class="alert-dot"></span>
+        <span id="incomingBannerText">New item received from PC</span>
+        <span class="alert-cta">View →</span>
+      </button>
+
+      <!-- Share / Receive Segmented Mode Switcher -->
+      <nav class="mode-switch" role="tablist" aria-label="Transfer Mode">
+        <button type="button" class="mode-btn active" id="tabBtnShare" role="tab" aria-selected="true" data-mode="share">
+          <span class="mode-icon">↑</span>
+          <span>Share</span>
+          <span class="mode-sub">To PC</span>
+        </button>
+        <button type="button" class="mode-btn" id="tabBtnReceive" role="tab" aria-selected="false" data-mode="receive">
+          <span class="mode-icon">↓</span>
+          <span>Receive</span>
+          <span class="mode-sub">From PC</span>
+          <span class="badge hidden" id="receiveBadge">0</span>
+        </button>
+      </nav>
+
+      <!-- SHARE TAB (Phone -> PC) -->
+      <div id="panelShare" class="stack">
+        <section class="card">
+          <h2>Send Files or Folders to PC</h2>
+          <p class="muted">Transfer photos, videos, documents, or entire folders directly over local Wi-Fi.</p>
+          <label class="field-label" for="senderName">Your Device Name</label>
+          <input type="text" id="senderName" class="input" placeholder="e.g. Omkar's Phone" style="margin-bottom:12px;" />
+
+          <div class="drop-zone" id="dropZone">
+            <div class="drop-title">Choose items or drop files &amp; folders here</div>
+            <div class="btn-row">
+              <label class="btn primary touch-btn">
+                Choose Files
+                <input type="file" id="fileInput" multiple hidden />
+              </label>
+              <label class="btn soft touch-btn">
+                Photos &amp; Videos
+                <input type="file" id="mediaInput" accept="image/*,video/*" multiple hidden />
+              </label>
+              <label class="btn ghost touch-btn">
+                Choose Folder
+                <input type="file" id="folderInput" webkitdirectory directory multiple hidden />
+              </label>
+            </div>
+            <div class="hint-ios" id="folderHint">Works on Android &amp; iOS. Preserves full folder structure when supported.</div>
+          </div>
+
+          <div class="progress-box hidden" id="uploadBox">
+            <div class="prog-head">
+              <span id="uploadLabel" class="prog-label">Preparing…</span>
+              <span id="uploadPct" class="mono">0%</span>
+            </div>
+            <div class="track"><div class="fill" id="uploadFill" style="width:0%"></div></div>
+            <div class="prog-sub mono" id="uploadStats">—</div>
+            <div class="prog-note hidden" id="uploadRetryNote"></div>
+            <div class="prog-acts hidden" id="uploadActs">
+              <button type="button" class="btn tiny ghost hidden" id="btnUploadPause">Pause</button>
+              <button type="button" class="btn tiny primary hidden" id="btnUploadResume">Resume</button>
+              <button type="button" class="btn tiny danger hidden" id="btnUploadCancel">Cancel</button>
+            </div>
+          </div>
+          <div class="status-msg hidden" id="uploadMsg"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Send Text or Link</h2>
+            <button type="button" class="btn tiny ghost hidden" id="btnPasteClip">Paste</button>
+          </div>
+          <div class="row-col">
+            <textarea id="clipText" class="input" rows="3" placeholder="Paste a link, note, or text to send to the PC…"></textarea>
+            <button type="button" class="btn soft touch-btn" id="btnSendClip">Send Text to PC</button>
+          </div>
+          <div class="status-msg hidden" id="clipMsg"></div>
+        </section>
+
+        <section class="card hidden" id="recentSentCard">
+          <div class="card-head">
+            <h2>Sent This Session</h2>
+            <button type="button" class="btn tiny ghost" id="btnClearSent">Clear</button>
+          </div>
+          <div id="recentSentList" class="mini-list"></div>
+        </section>
+      </div>
+
+      <!-- RECEIVE TAB (PC -> Phone) -->
+      <div id="panelReceive" class="stack hidden">
+        <!-- Direct Push Inbox from PC -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Incoming from PC</h2>
+              <div class="card-sub">Files, folders, and links pushed directly to this phone</div>
+            </div>
+            <button type="button" class="btn tiny ghost" id="btnRefreshInbox">Refresh</button>
+          </div>
+          <div id="inboxArea" class="inbox-area">
+            <p class="muted" style="margin:0;">Waiting for files, folders, or text from the PC…</p>
+          </div>
+        </section>
+
+        <!-- Browse & Download/Upload Shared PC Folders & Drives -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Shared on PC</h2>
+              <div class="card-sub">Browse, download, or upload to shared PC folders &amp; drives</div>
+            </div>
+            <button type="button" class="btn tiny ghost" id="btnRefreshShares">Refresh</button>
+          </div>
+          <div class="progress-box hidden" id="shareUploadBox" style="margin-top:0;margin-bottom:10px;">
+            <div class="prog-head">
+              <span id="shareUploadLabel" class="prog-label">Uploading…</span>
+              <span id="shareUploadPct" class="mono">0%</span>
+            </div>
+            <div class="track"><div class="fill" id="shareUploadFill" style="width:0%"></div></div>
+            <div class="prog-sub mono" id="shareUploadStats">—</div>
+          </div>
+          <div id="sharesArea" class="shares-area">
+            <p class="muted" style="margin:0;">Loading shared folders &amp; drives…</p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer class="ftr">CopyFi Portable · Direct local Wi-Fi/LAN transfer (no cloud, no internet required)</footer>
+  </div>
+
+  <!-- Inline Preview Modal (Photos, Videos, Audio, PDF, Text) -->
+  <div class="modal-backdrop hidden" id="previewModal" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title" id="previewTitle">Preview</div>
+        <button type="button" class="btn tiny ghost" id="btnPreviewClose">Close</button>
+      </div>
+      <div class="modal-body" id="previewBody"></div>
+      <div class="modal-foot">
+        <a class="btn primary" id="btnPreviewDownload" href="#" download>Download</a>
+        <button type="button" class="btn soft hidden" id="btnPreviewShare">Share / Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/webdrop.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle outer ring matching CopyFi desktop icon -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M24,14 H84 A10,10 0 0 1 94,24 V84 A10,10 0 0 1 84,94 H24 A10,10 0 0 1 14,84 V24 A10,10 0 0 1 24,14 Z"
+        android:strokeWidth="1.5"
+        android:strokeColor="#40FFFFFF" />
+    <!-- Top Wi-Fi signal arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,36 C44,24 64,24 74,36"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:strokeColor="#FFFFFF" />
+    <!-- Right-pointing transfer arrow -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31,43 H62 V36 L77,46.5 L62,57 V50 H31 A3.5,3.5 0 0 1 31,43 Z" />
+    <!-- Left-pointing transfer arrow -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M77,65 H46 V72 L31,61.5 L46,51 V58 H77 A3.5,3.5 0 0 1 77,65 Z" />
+    <!-- Bottom anchor dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,77 A4,4 0 1,0 54,85 A4,4 0 1,0 54,77 Z" />
+</vector>

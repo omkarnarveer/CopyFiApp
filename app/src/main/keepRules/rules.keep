@@ -1,0 +1,30 @@
+# CopyFi Production R8 / ProGuard Keep Rules
+
+# Preserve runtime metadata & generics for Gson models and TypeTokens
+-keepattributes Signature, *Annotation*, InnerClasses, EnclosingMethod
+-keep class com.example.copyfi.model.** { *; }
+-keepclassmembers,allowobfuscation class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+
+# Preserve manifest entry points
+-keep public class com.example.copyfi.CopyFiApp
+-keep public class com.example.copyfi.MainActivity
+-keep public class com.example.copyfi.service.CopyFiForegroundService
+
+# OkHttp / Okio optional runtime references (Conscrypt / BouncyCastle / OpenJSSE)
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn javax.annotation.**
+
+# CameraX & ML Kit Barcode Scanning
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.mlkit.**
+-keepclassmembers class * {
+    @androidx.camera.core.ExperimentalGetImage *;
+}

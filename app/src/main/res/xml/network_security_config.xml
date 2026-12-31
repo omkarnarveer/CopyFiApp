@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        CopyFi connects to peer-to-peer LAN/hotspot IPv4 addresses (dynamic RFC1918 hosts)
+        that cannot be statically listed in domain-config. Payload integrity and confidentiality
+        are enforced at the application layer via DH-2048 + HKDF-SHA256 + HMAC-SHA256 + AES-256-GCM.
+    -->
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
