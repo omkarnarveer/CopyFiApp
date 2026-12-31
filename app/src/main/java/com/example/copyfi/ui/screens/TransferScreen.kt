@@ -76,7 +76,6 @@ import com.example.copyfi.ui.components.CopyFiCard
 import com.example.copyfi.ui.components.StatusDot
 import com.example.copyfi.ui.components.StatusTag
 import com.example.copyfi.ui.state.CopyFiAction
-import com.example.copyfi.ui.state.CopyFiModalState
 import com.example.copyfi.ui.state.CopyFiScreen
 import com.example.copyfi.ui.state.CopyFiUiState
 import com.example.copyfi.ui.state.DeviceItem
@@ -366,7 +365,7 @@ fun DeviceScannerScreen(
         onBrowseShares = { paired ->
             onAction(CopyFiAction.BrowsePeerShares(paired.host, paired.port, paired.name))
         },
-        onScanQrClick = { onAction(CopyFiAction.OpenModal(CopyFiModalState.QrScanner)) },
+        onScanQrClick = null,
     )
 }
 
@@ -388,7 +387,7 @@ fun RadarScannerView(
     onDeviceClick: (DeviceItem) -> Unit,
     onDisconnect: (DeviceItem) -> Unit,
     onBrowseShares: (DeviceItem.PairedLanPeer) -> Unit,
-    onScanQrClick: () -> Unit,
+    onScanQrClick: (() -> Unit)?,
     extraBelowList: (@Composable () -> Unit)? = null,
 ) {
     val orbitDevices = remember(devices) { devices.take(OrbitAnglesDeg.size) }
@@ -623,7 +622,7 @@ fun RadarScannerView(
             }
         }
 
-        // Pinned footer QR controls: "Show QR code" & "Scan QR code"
+        // Pinned footer QR control: Show QR on Send radar, Scan QR on Receive radar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -632,24 +631,13 @@ fun RadarScannerView(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onShowQrClick != null) {
-                TextButton(
+                RadarFooterAction(
+                    label = "Show QR code",
+                    icon = Icons.Default.QrCode2,
                     onClick = onShowQrClick,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = "Show QR code",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = EasyShareBlue,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Default.QrCode2,
-                        contentDescription = null,
-                        tint = EasyShareBlue,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
+                )
+            }
+            if (onShowQrClick != null && onScanQrClick != null) {
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 6.dp)
@@ -658,25 +646,49 @@ fun RadarScannerView(
                         .background(MaterialTheme.colorScheme.outlineVariant),
                 )
             }
-            TextButton(
-                onClick = onScanQrClick,
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                Text(
-                    text = "Scan QR code",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = EasyShareBlue,
-                    fontWeight = FontWeight.Medium,
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    imageVector = Icons.Default.QrCodeScanner,
-                    contentDescription = null,
-                    tint = EasyShareBlue,
-                    modifier = Modifier.size(19.dp),
+            if (onScanQrClick != null) {
+                RadarFooterAction(
+                    label = "Scan QR code",
+                    icon = Icons.Default.QrCodeScanner,
+                    onClick = onScanQrClick,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun RadarFooterAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            color = EasyShareBlue,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = EasyShareBlue,
+            modifier = Modifier.size(19.dp),
+        )
+    }
+}
+
+private fun deviceItemIcon(item: DeviceItem): androidx.compose.ui.graphics.vector.ImageVector = when (item) {
+    is DeviceItem.WebBrowserPeer -> Icons.Default.Public
+    is DeviceItem.PairedLanPeer -> if (item.isAndroid) Icons.Default.PhoneAndroid else Icons.Default.Computer
+    is DeviceItem.DiscoveredLanPeer -> {
+        if (item.device.os.equals("Android", ignoreCase = true)) Icons.Default.PhoneAndroid
+        else Icons.Default.Computer
     }
 }
 
@@ -687,14 +699,7 @@ private fun FloatingDeviceBubble(
     onDisconnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val icon = when (item) {
-        is DeviceItem.WebBrowserPeer -> Icons.Default.Public
-        is DeviceItem.PairedLanPeer -> if (item.isAndroid) Icons.Default.PhoneAndroid else Icons.Default.Computer
-        is DeviceItem.DiscoveredLanPeer -> {
-            if (item.device.os.equals("Android", ignoreCase = true)) Icons.Default.PhoneAndroid
-            else Icons.Default.Computer
-        }
-    }
+    val icon = deviceItemIcon(item)
     val accent = if (item.isActive) CopyFiOk else EasyShareBlue
     val canDisconnect = item is DeviceItem.PairedLanPeer || item is DeviceItem.WebBrowserPeer
 
@@ -787,14 +792,7 @@ private fun RadarDeviceRow(
     onDisconnect: () -> Unit,
     onBrowseShares: () -> Unit,
 ) {
-    val icon = when (item) {
-        is DeviceItem.WebBrowserPeer -> Icons.Default.Public
-        is DeviceItem.PairedLanPeer -> if (item.isAndroid) Icons.Default.PhoneAndroid else Icons.Default.Computer
-        is DeviceItem.DiscoveredLanPeer -> {
-            if (item.device.os.equals("Android", ignoreCase = true)) Icons.Default.PhoneAndroid
-            else Icons.Default.Computer
-        }
-    }
+    val icon = deviceItemIcon(item)
     val canDisconnect = item is DeviceItem.PairedLanPeer || item is DeviceItem.WebBrowserPeer
 
     CopyFiCard(

@@ -1,7 +1,6 @@
 package com.example.copyfi.ui.screens
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,7 +73,6 @@ import com.example.copyfi.ui.components.QrCodeCanvas
 import com.example.copyfi.ui.state.CopyFiAction
 import com.example.copyfi.ui.state.CopyFiScreen
 import com.example.copyfi.ui.state.CopyFiUiState
-import com.example.copyfi.util.ClipboardHelper
 import com.example.copyfi.util.PathUtils
 import com.example.copyfi.util.QrCodeEncoder
 import kotlinx.coroutines.Dispatchers
@@ -627,20 +625,60 @@ fun CloneExportScreen(
 }
 
 /**
- * Full-screen QR bridge used for "Transfer files from iPhone" and "Back up to PC",
- * matching the clean iPhone transfer screenshot (zero IPs, ports, or raw URLs shown).
+ * Reusable centered QR code container shared across pairing, iPhone/PC bridge, and app share screens.
  */
 @Composable
-fun QrBridgeScreen(
+private fun QrDisplayCard(
+    matrix: List<List<Boolean>>,
+    caption: String,
+    captionBold: Boolean = false,
+    onQrClick: (() -> Unit)? = null,
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = hubCardColor(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 26.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            QrCodeCanvas(
+                matrix = matrix,
+                modifier = Modifier
+                    .size(214.dp)
+                    .then(if (onQrClick != null) Modifier.clickable(onClick = onQrClick) else Modifier),
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = caption,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    lineHeight = 22.sp,
+                ),
+                fontWeight = if (captionBold) FontWeight.SemiBold else FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Shared full-screen QR pairing page used for "Transfer files from iPhone",
+ * "Back up to PC", and "Scan to connect" — zero browser links or copy-link controls.
+ */
+@Composable
+fun QrPairingPage(
     state: CopyFiUiState,
     heading: String,
-    scanPromptTitle: String,
-    scanPromptBody: String,
+    promptTitle: String? = null,
+    promptBody: String,
+    refreshPrefix: String = "Failed to scan? ",
+    refreshLabel: String = "Refresh QR code",
     onAction: (CopyFiAction) -> Unit,
+    secondaryFooter: (@Composable () -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    val dropUrl = state.qrState.url.ifBlank { state.webUrl }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -653,181 +691,34 @@ fun QrBridgeScreen(
             text = heading,
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.Medium,
-                fontSize = 27.sp,
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(42.dp))
-
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = hubCardColor(),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 26.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                QrCodeCanvas(
-                    matrix = state.qrState.matrix,
-                    modifier = Modifier
-                        .size(214.dp)
-                        .clickable { onAction(CopyFiAction.RotateQr) },
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = state.config.device_name.ifBlank { "This device" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        Spacer(Modifier.height(26.dp))
-        Text(
-            text = scanPromptTitle,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = scanPromptBody,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-
-        Spacer(Modifier.weight(1f))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = "Failed to scan? ",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "Refresh QR code",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = HubAccentBlue,
-                    fontWeight = FontWeight.Medium,
-                ),
-                modifier = Modifier.clickable { onAction(CopyFiAction.RotateQr) },
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = "Browser link? ",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "Share link",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = HubAccentBlue,
-                    fontWeight = FontWeight.Medium,
-                ),
-                modifier = Modifier.clickable {
-                    try {
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, dropUrl)
-                        }
-                        context.startActivity(Intent.createChooser(shareIntent, "Share CopyFi Link"))
-                    } catch (_: Exception) {
-                        onAction(CopyFiAction.Toast("Unable to open share sheet"))
-                    }
-                },
-            )
-            Text(
-                text = "  ·  ",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "Copy link",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = HubAccentBlue,
-                    fontWeight = FontWeight.Medium,
-                ),
-                modifier = Modifier.clickable {
-                    ClipboardHelper.copyText(context, dropUrl, "CopyFi Link")
-                    onAction(CopyFiAction.Toast("Invite link copied"))
-                },
-            )
-        }
-        Spacer(Modifier.height(26.dp))
-    }
-}
-
-/**
- * Full-screen "Scan to connect" QR pairing screen shown from Send or Receive radar,
- * matching the reference layout ("Waiting for the recipient to connect…").
- */
-@Composable
-fun ScanToConnectScreen(
-    state: CopyFiUiState,
-    onAction: (CopyFiAction) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(32.dp))
-        Text(
-            text = "Waiting for the recipient to\nconnect…",
-            style = MaterialTheme.typography.headlineMedium.copy(
-                fontWeight = FontWeight.Medium,
                 fontSize = 26.sp,
                 lineHeight = 33.sp,
             ),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(38.dp))
+        Spacer(Modifier.height(40.dp))
 
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = hubCardColor(),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 26.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                QrCodeCanvas(
-                    matrix = state.qrState.matrix,
-                    modifier = Modifier
-                        .size(214.dp)
-                        .clickable { onAction(CopyFiAction.RotateQr) },
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = state.config.device_name.ifBlank { "This device" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        QrDisplayCard(
+            matrix = state.qrState.matrix,
+            caption = state.config.device_name.ifBlank { "This device" },
+            onQrClick = { onAction(CopyFiAction.RotateQr) },
+        )
+
+        Spacer(Modifier.height(26.dp))
+        if (!promptTitle.isNullOrBlank()) {
+            Text(
+                text = promptTitle,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(10.dp))
         }
-
-        Spacer(Modifier.height(28.dp))
         Text(
-            text = "Go to CopyFi > File transfer > I want to receive on the other device and search for this device or scan this QR code.",
+            text = promptBody,
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 6.dp),
         )
@@ -839,12 +730,12 @@ fun ScanToConnectScreen(
             horizontalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = "Can't scan? Refresh it and try again. ",
+                text = refreshPrefix,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Refresh",
+                text = refreshLabel,
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = HubAccentBlue,
                     fontWeight = FontWeight.Medium,
@@ -852,19 +743,51 @@ fun ScanToConnectScreen(
                 modifier = Modifier.clickable { onAction(CopyFiAction.RotateQr) },
             )
         }
-        Spacer(Modifier.height(10.dp))
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
+        if (secondaryFooter != null) {
+            Spacer(Modifier.height(10.dp))
+            secondaryFooter()
+        }
+        Spacer(Modifier.height(26.dp))
+    }
+}
+
+/**
+ * "Scan to connect" QR pairing screen shown from Send radar.
+ */
+@Composable
+fun ScanToConnectScreen(
+    state: CopyFiUiState,
+    onAction: (CopyFiAction) -> Unit,
+) {
+    QrPairingPage(
+        state = state,
+        heading = "Waiting for the recipient to\nconnect…",
+        promptBody = "Go to CopyFi > File transfer > I want to receive on the other device and search for this device or scan this QR code.",
+        refreshPrefix = "Can't scan? Refresh it and try again. ",
+        refreshLabel = "Refresh",
+        onAction = onAction,
+        secondaryFooter = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "CopyFi not installed on the other device? ",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Share",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = HubAccentBlue,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        modifier = Modifier.clickable { onAction(CopyFiAction.OpenScreen(CopyFiScreen.SHARE_APP)) },
+                    )
+                }
                 Text(
-                    text = "CopyFi not installed on the other device? ",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = "Share",
+                    text = "with the other device",
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = HubAccentBlue,
                         fontWeight = FontWeight.Medium,
@@ -872,23 +795,12 @@ fun ScanToConnectScreen(
                     modifier = Modifier.clickable { onAction(CopyFiAction.OpenScreen(CopyFiScreen.SHARE_APP)) },
                 )
             }
-            Text(
-                text = "with the other device",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = HubAccentBlue,
-                    fontWeight = FontWeight.Medium,
-                ),
-                modifier = Modifier.clickable { onAction(CopyFiAction.OpenScreen(CopyFiScreen.SHARE_APP)) },
-            )
-        }
-        Spacer(Modifier.height(26.dp))
-    }
+        },
+    )
 }
 
 /**
- * "Share CopyFi" screen matching the reference layout:
- * Scannable install QR code + "More sharing options" pill launching Android's share sheet,
- * plus direct offline APK share option.
+ * "Share CopyFi" screen showing a scannable install QR code + "More sharing options".
  */
 @Composable
 fun ShareAppScreen(
@@ -914,30 +826,10 @@ fun ShareAppScreen(
     ) {
         Spacer(Modifier.height(34.dp))
 
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = hubCardColor(),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 26.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                QrCodeCanvas(
-                    matrix = qrMatrix,
-                    modifier = Modifier.size(214.dp),
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "Scan the QR code to install\nCopyFi",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                        lineHeight = 22.sp,
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
+        QrDisplayCard(
+            matrix = qrMatrix,
+            caption = "Scan the QR code to install\nCopyFi",
+        )
 
         Spacer(Modifier.height(28.dp))
         Text(

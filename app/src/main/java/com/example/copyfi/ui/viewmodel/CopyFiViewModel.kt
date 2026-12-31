@@ -139,7 +139,6 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
             config = net.config,
             primaryIp = net.primaryIp,
             sharePort = net.sharePort,
-            webUrl = engine.getWebUrl(),
             effectiveReceiveDir = engine.getEffectiveReceiveDir(),
             connectionBanner = banner,
             activeSession = activeSess,
@@ -169,7 +168,6 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
             config = engine.config.value,
             primaryIp = engine.primaryIp.value,
             sharePort = engine.actualSharePort.value,
-            webUrl = engine.getWebUrl(),
             effectiveReceiveDir = engine.getEffectiveReceiveDir(),
         ),
     )

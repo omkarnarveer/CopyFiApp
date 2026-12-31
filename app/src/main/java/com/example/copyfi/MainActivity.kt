@@ -85,8 +85,7 @@ import com.example.copyfi.ui.screens.FileTransferHubScreen
 import com.example.copyfi.ui.screens.HistoryScreen
 import com.example.copyfi.ui.screens.HomeBackgroundBackdrop
 import com.example.copyfi.ui.screens.HomeScreen
-import com.example.copyfi.ui.screens.MyQrCodeDialog
-import com.example.copyfi.ui.screens.QrBridgeScreen
+import com.example.copyfi.ui.screens.QrPairingPage
 import com.example.copyfi.ui.screens.ReceiveScreen
 import com.example.copyfi.ui.screens.ScanToConnectScreen
 import com.example.copyfi.ui.screens.SelectFilesScreen
@@ -514,11 +513,6 @@ fun CopyFiRootScreen(
                                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                                 }
                             },
-                            actions = {
-                                IconButton(onClick = { viewModel.dispatch(CopyFiAction.OpenScreen(CopyFiScreen.SCAN_TO_CONNECT)) }) {
-                                    Icon(Icons.Default.QrCode2, contentDescription = "Show my QR code")
-                                }
-                            },
                         )
 
                         CopyFiScreen.SCAN_TO_CONNECT -> TopAppBar(
@@ -617,18 +611,18 @@ fun CopyFiRootScreen(
                     CopyFiScreen.FILE_TRANSFER -> FileTransferHubScreen(
                         onAction = viewModel::dispatch,
                     )
-                    CopyFiScreen.IPHONE_TRANSFER -> QrBridgeScreen(
+                    CopyFiScreen.IPHONE_TRANSFER -> QrPairingPage(
                         state = state,
                         heading = "Transfer files from iPhone",
-                        scanPromptTitle = "Scan the QR code using your iPhone:",
-                        scanPromptBody = "Open Camera or Safari on your iPhone to scan the QR code and transfer files over your local network.",
+                        promptTitle = "Scan the QR code using your iPhone:",
+                        promptBody = "Open Camera or Safari on your iPhone to scan the QR code and transfer files over your local network.",
                         onAction = viewModel::dispatch,
                     )
-                    CopyFiScreen.PC_BACKUP -> QrBridgeScreen(
+                    CopyFiScreen.PC_BACKUP -> QrPairingPage(
                         state = state,
                         heading = "Back up to PC",
-                        scanPromptTitle = "Connect from your PC browser:",
-                        scanPromptBody = "Share or copy the link to open CopyFi in any browser on your computer and back up files.",
+                        promptTitle = "Scan the QR code from your computer:",
+                        promptBody = "Open CopyFi on your PC or scan the QR code to connect and back up files over your local network.",
                         onAction = viewModel::dispatch,
                     )
                     CopyFiScreen.SEND_SELECT -> SelectFilesScreen(
@@ -691,11 +685,6 @@ fun CopyFiRootScreen(
         CopyFiModalState.QrScanner -> QrScannerDialog(
             onDismiss = { viewModel.dispatch(CopyFiAction.CloseModal) },
             onResult = { scanned -> viewModel.dispatch(CopyFiAction.ConnectByQrOrHost(scanned)) },
-        )
-        CopyFiModalState.MyQrCode -> MyQrCodeDialog(
-            state = state,
-            onAction = viewModel::dispatch,
-            onDismiss = { viewModel.dispatch(CopyFiAction.CloseModal) },
         )
         CopyFiModalState.ConnectIp -> ConnectIpDialog(
             onDismiss = { viewModel.dispatch(CopyFiAction.CloseModal) },

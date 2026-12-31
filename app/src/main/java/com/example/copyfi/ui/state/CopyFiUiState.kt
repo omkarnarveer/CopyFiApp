@@ -107,7 +107,6 @@ sealed interface DeviceItem {
 sealed interface CopyFiModalState {
     data object None : CopyFiModalState
     data object QrScanner : CopyFiModalState
-    data object MyQrCode : CopyFiModalState
     data object ConnectIp : CopyFiModalState
     data object SendText : CopyFiModalState
     data class RemotePreview(
@@ -130,7 +129,6 @@ data class CopyFiUiState(
     val config: AppConfig = AppConfig(),
     val primaryIp: String = "127.0.0.1",
     val sharePort: Int = 38526,
-    val webUrl: String = "",
     val effectiveReceiveDir: String = "",
     val connectionBanner: ConnectionBannerState = ConnectionBannerState.Unpaired(0),
     val activeSession: PairedSession? = null,

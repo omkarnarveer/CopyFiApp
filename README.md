@@ -6,10 +6,10 @@ Share files, photos, folders, and text between Android phones, CopyFi Desktop, o
 
 ## Download & Install
 
-- **Latest Release (`v1.0.6`)**: [GitHub Releases](https://github.com/omkarnarveer/CopyFiApp/releases/tag/v1.0.6)
-- **Signed APK**: [CopyFi-v1.0.6.apk](https://github.com/omkarnarveer/CopyFiApp/releases/download/v1.0.6/CopyFi-v1.0.6.apk) (`23.2 MB`, Android 8.0+ / API 26+)
-- **APK SHA-256**: `a69fc0497fa2d97b9da004e9fe82f9bd23323aa910151290bfe05ed44f502b73`
-- **AAB SHA-256**: `f73378c6c85223283ba87cef96c01c2939f37e18f7f43785b1fe3bb45f9c0915`
+- **Latest Release (`v1.0.7`)**: [GitHub Releases](https://github.com/omkarnarveer/CopyFiApp/releases/tag/v1.0.7)
+- **Signed APK**: [CopyFi-v1.0.7.apk](https://github.com/omkarnarveer/CopyFiApp/releases/download/v1.0.7/CopyFi-v1.0.7.apk) (`23.2 MB`, Android 8.0+ / API 26+)
+- **APK SHA-256**: `24b5044fc8fea834b9f2febfd668beb60896e32c957feae070273a85e42a2e84`
+- **AAB SHA-256**: `92152795a20c09e53f57592f399ec04d11561662984a97571b4569c24bbce3eb`
 - **Signing Certificate SHA-256** (APK Signature Scheme v2 & v3, RSA 2048-bit): `9105c0d6945f7c8fa6590fc3fd937a9109f89595017645110b2cbcc13df334f6`
 
 ## Features
