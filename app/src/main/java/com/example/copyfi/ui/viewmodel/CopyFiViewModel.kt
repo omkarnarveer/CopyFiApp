@@ -22,9 +22,10 @@ import com.example.copyfi.model.WebClientInfo
 import com.example.copyfi.ui.state.ConnectionBannerState
 import com.example.copyfi.ui.state.CopyFiAction
 import com.example.copyfi.ui.state.CopyFiModalState
-import com.example.copyfi.ui.state.CopyFiTab
+import com.example.copyfi.ui.state.CopyFiScreen
 import com.example.copyfi.ui.state.CopyFiUiState
 import com.example.copyfi.ui.state.DeviceDirectoryMapper
+import com.example.copyfi.ui.state.DeviceItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,9 +43,8 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
     private val engine: CopyFiEngine = (application as CopyFiApp).engine
 
     private data class NavigationState(
-        val tab: CopyFiTab = CopyFiTab.SEND,
-        val showSettings: Boolean = false,
-        val showRemoteBrowser: Boolean = false,
+        val screen: CopyFiScreen = CopyFiScreen.HOME,
+        val previousScreen: CopyFiScreen = CopyFiScreen.HOME,
         val modal: CopyFiModalState = CopyFiModalState.None,
         val offerPickedDestOverride: String? = null,
     )
@@ -134,9 +134,7 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
         )
 
         CopyFiUiState(
-            currentTab = nav.tab,
-            showSettings = nav.showSettings,
-            showRemoteBrowser = nav.showRemoteBrowser,
+            currentScreen = nav.screen,
             modal = nav.modal,
             config = net.config,
             primaryIp = net.primaryIp,
@@ -179,11 +177,7 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
     fun handleSharedUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
         ingestUrisToQueue(uris)
-        navState.value = navState.value.copy(
-            tab = CopyFiTab.SEND,
-            showSettings = false,
-            showRemoteBrowser = false,
-        )
+        navigateTo(CopyFiScreen.SEND_SELECT)
     }
 
     fun handleSharedText(text: String) {
@@ -193,77 +187,75 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
 
     fun dispatch(action: CopyFiAction) {
         when (action) {
-            is CopyFiAction.SelectTab -> navState.value = navState.value.copy(
-                tab = action.tab,
-                showSettings = false,
-                showRemoteBrowser = false,
-            )
-            is CopyFiAction.OpenSettings -> navState.value = navState.value.copy(
-                showSettings = true,
-                showRemoteBrowser = false,
-            )
-            is CopyFiAction.CloseSettings -> navState.value = navState.value.copy(showSettings = false)
-            is CopyFiAction.CloseRemoteBrowser -> navState.value = navState.value.copy(showRemoteBrowser = false)
+            is CopyFiAction.OpenScreen -> {
+                navigateTo(action.screen)
+                if (action.screen == CopyFiScreen.RECEIVE) {
+                    engine.scanLan()
+                }
+            }
+            is CopyFiAction.NavigateBack -> navigateBack()
+            is CopyFiAction.StartSendScanner -> {
+                navigateTo(CopyFiScreen.DEVICE_SCANNER)
+                engine.scanLan()
+            }
             is CopyFiAction.OpenModal -> navState.value = navState.value.copy(modal = action.modal)
             is CopyFiAction.CloseModal -> navState.value = navState.value.copy(modal = CopyFiModalState.None)
 
             is CopyFiAction.QueueUris -> ingestUrisToQueue(action.uris)
             is CopyFiAction.QueueFolderTree -> ingestTreeUriToQueue(action.treeUri)
+            is CopyFiAction.ToggleQueuedSelection -> engine.toggleQueuedSelection(action.item)
+            is CopyFiAction.SetQueuedSelectionBatch -> engine.setQueuedSelectionBatch(action.items, action.selected)
+            is CopyFiAction.StartCloneTransfer -> {
+                if (action.items.isEmpty()) {
+                    engine.notifyToast("info", "Select at least one category")
+                } else {
+                    engine.clearQueue()
+                    engine.addQueuedItems(action.items)
+                    navigateTo(CopyFiScreen.DEVICE_SCANNER, fromScreen = CopyFiScreen.CLONE_EXPORT)
+                    engine.scanLan()
+                }
+            }
             is CopyFiAction.ToggleQueueItem -> engine.toggleQueueItem(action.id)
             is CopyFiAction.RemoveQueueItem -> engine.removeQueueItem(action.id)
             is CopyFiAction.ClearQueue -> engine.clearQueue()
-            is CopyFiAction.SendQueue -> {
-                if (engine.sendQueuedToActivePeer(action.message)) {
-                    navState.value = navState.value.copy(tab = CopyFiTab.HISTORY)
-                }
-            }
-            is CopyFiAction.SendQueueToPaired -> {
-                val items = engine.queuedItems.value.filter { it.included }
-                if (items.isEmpty()) {
-                    engine.notifyToast("info", "Add files or folders first")
-                } else {
-                    engine.setActiveSession(action.session.session_id)
-                    engine.sendItemsToHost(
-                        host = action.session.peer_host,
-                        port = action.session.peer_port,
-                        peerName = action.session.peer_name,
-                        items = items,
-                        peerId = action.session.peer_id,
-                        message = action.message,
-                    )
-                    navState.value = navState.value.copy(tab = CopyFiTab.HISTORY)
-                }
-            }
+            is CopyFiAction.SendToDevice -> dispatchSendToDevice(action.item)
             is CopyFiAction.SendClipboard -> engine.sendClipboardToActivePeer(action.text)
             is CopyFiAction.RotateQr -> engine.refreshQrState(forceRotate = true)
             is CopyFiAction.Toast -> engine.notifyToast("info", action.message)
 
             is CopyFiAction.ScanLan -> engine.scanLan()
             is CopyFiAction.ConnectByQrOrHost -> {
-                engine.connectByQrOrHost(action.rawInput, autoPair = true)
-                navState.value = navState.value.copy(modal = CopyFiModalState.None, tab = CopyFiTab.SEND)
+                val cur = navState.value
+                val fromScanner = cur.screen == CopyFiScreen.DEVICE_SCANNER
+                val items = if (fromScanner) engine.queuedItems.value.filter { it.included } else emptyList()
+                navState.value = cur.copy(modal = CopyFiModalState.None)
+                engine.connectByQrOrHost(
+                    rawInput = action.rawInput,
+                    autoPair = true,
+                    onPaired = if (items.isNotEmpty()) {
+                        { sess ->
+                            engine.sendItemsToHost(sess.peer_host, sess.peer_port, sess.peer_name, items, sess.peer_id)
+                            navigateTo(CopyFiScreen.HISTORY, fromScreen = CopyFiScreen.HOME)
+                        }
+                    } else {
+                        null
+                    },
+                )
             }
-            is CopyFiAction.PairLanDevice -> engine.initiateHandshake(action.device.ip, action.device.share_port)
-            is CopyFiAction.SelectSession -> engine.setActiveSession(action.sessionId)
             is CopyFiAction.UnpairSession -> engine.unpairSession(action.sessionId)
             is CopyFiAction.BrowsePeerShares -> {
                 engine.loadRemoteShares(action.host, action.port, action.name)
-                navState.value = navState.value.copy(showRemoteBrowser = true, showSettings = false)
+                navigateTo(CopyFiScreen.REMOTE_BROWSER)
             }
-            is CopyFiAction.SendQueueToWebClient -> dispatchSendToWeb(action.device)
             is CopyFiAction.DisconnectWebClient -> engine.disconnectWebClient(action.ip)
 
-            is CopyFiAction.LoadRemoteShares -> {
-                engine.loadRemoteShares(action.host, action.port, action.peerName)
-                navState.value = navState.value.copy(showRemoteBrowser = true)
-            }
             is CopyFiAction.OpenRemoteFolder -> engine.openRemoteFolder(action.shareId, action.shareName, action.subpath)
             is CopyFiAction.CloseRemoteFolder -> engine.closeRemoteShareFolder()
             is CopyFiAction.PullRemotePath -> {
                 val rb = engine.remoteBrowser.value
                 if (rb.host.isNotBlank()) {
                     engine.copyFromRemoteShare(rb.host, rb.port, rb.peerName, action.shareId, action.subpath, action.shareName)
-                    navState.value = navState.value.copy(showRemoteBrowser = false, tab = CopyFiTab.HISTORY)
+                    navigateTo(CopyFiScreen.HISTORY, fromScreen = CopyFiScreen.HOME)
                 }
             }
             is CopyFiAction.UploadRemoteUris -> engine.uploadUrisToRemoteShare(action.uris)
@@ -288,14 +280,14 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
             is CopyFiAction.ResumeTransfer -> {
                 try {
                     engine.resumeTransfer(action.transferId)
-                    navState.value = navState.value.copy(tab = CopyFiTab.HISTORY)
+                    navigateTo(CopyFiScreen.HISTORY, fromScreen = CopyFiScreen.HOME)
                 } catch (e: Exception) {
                     engine.notifyToast("error", e.message ?: "Unable to resume")
                 }
             }
             is CopyFiAction.ResumeAllTransfers -> {
                 val count = engine.resumeAllTransfers()
-                if (count > 0) navState.value = navState.value.copy(tab = CopyFiTab.HISTORY)
+                if (count > 0) navigateTo(CopyFiScreen.HISTORY, fromScreen = CopyFiScreen.HOME)
             }
             is CopyFiAction.CancelTransfer -> engine.cancelTransfer(action.transferId, deleteParts = true)
             is CopyFiAction.ClearHistory -> engine.clearHistory()
@@ -315,11 +307,11 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
             is CopyFiAction.DecideOffer -> {
-                navState.value = navState.value.copy(
+                val cur = navState.value
+                navState.value = cur.copy(
                     offerPickedDestOverride = null,
-                    tab = if (action.accepted) CopyFiTab.HISTORY else navState.value.tab,
-                    showSettings = false,
-                    showRemoteBrowser = false,
+                    screen = if (action.accepted) CopyFiScreen.HISTORY else cur.screen,
+                    previousScreen = if (action.accepted) CopyFiScreen.HOME else cur.previousScreen,
                 )
                 engine.decideOffer(action.transferId, action.accepted, action.destDir, action.trustSender)
             }
@@ -336,14 +328,119 @@ class CopyFiViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun navigateTo(screen: CopyFiScreen, fromScreen: CopyFiScreen? = null) {
+        val cur = navState.value
+        val prev = fromScreen ?: if (cur.screen != screen) cur.screen else cur.previousScreen
+        navState.value = cur.copy(
+            screen = screen,
+            previousScreen = prev,
+        )
+    }
+
+    private fun navigateBack() {
+        val cur = navState.value
+        val target = when (cur.screen) {
+            CopyFiScreen.HOME -> CopyFiScreen.HOME
+            CopyFiScreen.DEVICE_CLONE -> CopyFiScreen.HOME
+            CopyFiScreen.CLONE_EXPORT -> CopyFiScreen.DEVICE_CLONE
+            CopyFiScreen.FILE_TRANSFER -> CopyFiScreen.HOME
+            CopyFiScreen.IPHONE_TRANSFER -> CopyFiScreen.FILE_TRANSFER
+            CopyFiScreen.PC_BACKUP -> CopyFiScreen.HOME
+            CopyFiScreen.SEND_SELECT -> CopyFiScreen.FILE_TRANSFER
+            CopyFiScreen.DEVICE_SCANNER -> if (cur.previousScreen == CopyFiScreen.CLONE_EXPORT) CopyFiScreen.CLONE_EXPORT else CopyFiScreen.SEND_SELECT
+            CopyFiScreen.RECEIVE -> if (cur.previousScreen == CopyFiScreen.DEVICE_CLONE) CopyFiScreen.DEVICE_CLONE else CopyFiScreen.FILE_TRANSFER
+            CopyFiScreen.SCAN_TO_CONNECT -> when (cur.previousScreen) {
+                CopyFiScreen.DEVICE_SCANNER, CopyFiScreen.RECEIVE -> cur.previousScreen
+                else -> CopyFiScreen.HOME
+            }
+            CopyFiScreen.SHARE_APP -> when (cur.previousScreen) {
+                CopyFiScreen.SCAN_TO_CONNECT, CopyFiScreen.IPHONE_TRANSFER, CopyFiScreen.PC_BACKUP -> cur.previousScreen
+                else -> CopyFiScreen.HOME
+            }
+            CopyFiScreen.HISTORY -> when (cur.previousScreen) {
+                CopyFiScreen.FILE_TRANSFER, CopyFiScreen.SEND_SELECT -> cur.previousScreen
+                else -> CopyFiScreen.HOME
+            }
+            CopyFiScreen.SETTINGS -> CopyFiScreen.HOME
+            CopyFiScreen.REMOTE_BROWSER -> if (cur.previousScreen != CopyFiScreen.REMOTE_BROWSER) cur.previousScreen else CopyFiScreen.HOME
+        }
+        val nextPrev = when (target) {
+            CopyFiScreen.SEND_SELECT -> CopyFiScreen.FILE_TRANSFER
+            CopyFiScreen.CLONE_EXPORT -> CopyFiScreen.DEVICE_CLONE
+            CopyFiScreen.DEVICE_SCANNER -> CopyFiScreen.SEND_SELECT
+            CopyFiScreen.RECEIVE -> CopyFiScreen.FILE_TRANSFER
+            else -> CopyFiScreen.HOME
+        }
+        navState.value = cur.copy(
+            screen = target,
+            previousScreen = nextPrev,
+        )
+    }
+
+    private fun dispatchSendToDevice(item: DeviceItem) {
+        val sendStaged = navState.value.screen == CopyFiScreen.DEVICE_SCANNER
+        when (item) {
+            is DeviceItem.PairedLanPeer -> {
+                if (!sendStaged) {
+                    engine.setActiveSession(item.session.session_id)
+                    engine.notifyToast("info", "Connected to ${item.name}")
+                    return
+                }
+                val items = engine.queuedItems.value.filter { it.included }
+                if (items.isEmpty()) {
+                    engine.notifyToast("info", "Select files first")
+                    navigateTo(CopyFiScreen.SEND_SELECT)
+                } else {
+                    engine.setActiveSession(item.session.session_id)
+                    engine.sendItemsToHost(
+                        host = item.host,
+                        port = item.port,
+                        peerName = item.name,
+                        items = items,
+                        peerId = item.session.peer_id,
+                    )
+                    navigateTo(CopyFiScreen.HISTORY, fromScreen = CopyFiScreen.HOME)
+                }
+            }
+            is DeviceItem.WebBrowserPeer -> {
+                if (!sendStaged) {
+                    engine.notifyToast("info", "Browser ready to share")
+                    return
+                }
+                dispatchSendToWeb(item.device)
+            }
+            is DeviceItem.DiscoveredLanPeer -> {
+                val items = if (sendStaged) engine.queuedItems.value.filter { it.included } else emptyList()
+                engine.initiateHandshake(
+                    host = item.device.ip,
+                    port = item.device.share_port,
+                    onPaired = if (sendStaged && items.isNotEmpty()) {
+                        { sess ->
+                            engine.sendItemsToHost(
+                                host = sess.peer_host,
+                                port = sess.peer_port,
+                                peerName = sess.peer_name,
+                                items = items,
+                                peerId = sess.peer_id,
+                            )
+                            navigateTo(CopyFiScreen.HISTORY, fromScreen = CopyFiScreen.HOME)
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+
     private fun dispatchSendToWeb(device: LanDevice) {
         val items = engine.queuedItems.value.filter { it.included }
         if (items.isEmpty()) {
-            engine.notifyToast("info", "Add files or folders first")
-            navState.value = navState.value.copy(tab = CopyFiTab.SEND)
+            engine.notifyToast("info", "Select files first")
+            navigateTo(CopyFiScreen.SEND_SELECT)
         } else {
             engine.sendItemsToWebClient(items, device.ip, device.client_id, device.name)
-            navState.value = navState.value.copy(tab = CopyFiTab.HISTORY)
+            navigateTo(CopyFiScreen.HISTORY, fromScreen = CopyFiScreen.HOME)
         }
     }
 

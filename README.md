@@ -6,24 +6,30 @@ Share files, photos, folders, and text between Android phones, CopyFi Desktop, o
 
 ## Download & Install
 
-- **Latest Release (`v1.0.2`)**: [GitHub Releases](https://github.com/omkarnarveer/CopyFiApp/releases/tag/v1.0.2)
-- **Signed APK**: [CopyFi-v1.0.2.apk](https://github.com/omkarnarveer/CopyFiApp/releases/download/v1.0.2/CopyFi-v1.0.2.apk) (`23.0 MB`, Android 8.0+ / API 26+)
-- **APK SHA-256**: `76960c3c55c603a55321e9417d633960e77a3005a7175c876db8cb2f631c5fb2`
+- **Latest Release (`v1.0.6`)**: [GitHub Releases](https://github.com/omkarnarveer/CopyFiApp/releases/tag/v1.0.6)
+- **Signed APK**: [CopyFi-v1.0.6.apk](https://github.com/omkarnarveer/CopyFiApp/releases/download/v1.0.6/CopyFi-v1.0.6.apk) (`23.2 MB`, Android 8.0+ / API 26+)
+- **APK SHA-256**: `a69fc0497fa2d97b9da004e9fe82f9bd23323aa910151290bfe05ed44f502b73`
+- **AAB SHA-256**: `f73378c6c85223283ba87cef96c01c2939f37e18f7f43785b1fe3bb45f9c0915`
 - **Signing Certificate SHA-256** (APK Signature Scheme v2 & v3, RSA 2048-bit): `9105c0d6945f7c8fa6590fc3fd937a9109f89595017645110b2cbcc13df334f6`
 
 ## Features
 
-- **Automatic Local Discovery**: Finds nearby CopyFi devices over UDP multicast/broadcast and Android NSD (`_copyfi._tcp.`), with QR-code pairing.
-- **Clean 3-Tab Experience**:
-  - **Send**: Pick files, photos, folders, or text snippets; sent items clear automatically once queued, and connected devices offer an explicit **Disconnect** button.
-  - **Receive**: Minimal waiting screen with a clean scannable QR code (**Web Drop**) showing only your device name — no IPs, ports, or raw URLs exposed on screen.
-  - **History**: Live transfer progress (speed, ETA, pause/resume, cancel) and completed transfer history with friendly folder names.
-- **End-to-End Security**:
-  - RFC 3526 Group 14 **DH-2048** key exchange + **HKDF-SHA256** + 6-digit **SAS verification code**.
-  - **HMAC-SHA256** request authentication and **AES-256-GCM** encrypted resumable 1 MiB transfer blocks.
-  - Optional PIN protection and one-tap browser approval for Web Drop.
-  - `android:allowBackup="false"` and backup exclusions keep device identity, PINs, and paired session keys off cloud backups.
-- **Resumable & Verified Transfers**: Byte-offset resume across interruptions and optional **SHA-256** integrity verification.
+- **Home & Overflow Menu**: Minimalist landing screen with **Device clone** and **File transfer** cards, quick QR scan button, and overflow menu (**Back up to PC**, **Share CopyFi**, **History**, **Settings**).
+- **Device Clone**: One-tap migration between old and new phones — export **Photos**, **Videos**, **Audio**, **Documents & Files**, and **Apps** with live counts/sizes, or put the new device into **I want to receive** radar mode.
+- **File Transfer Hub**:
+  - **I want to send**: Tabbed **Select files** picker (**Images or videos** 4-column date-grouped thumbnail grid with filter & search, **Audio**, **Files**, **Apps**, **Folders**, **Text**) and pinned bottom **Send** bar.
+  - **I want to receive**: Animated concentric radar screen with floating circular device bubbles for nearby PCs, phones, and browsers.
+  - **Transfer files from iPhone** & **Back up to PC**: Built-in Web Drop QR bridge that works directly in Safari or any desktop browser over the local network.
+- **Floating Radar Pairing & Scan to Connect**:
+  - Orbiting floating circular device bubbles on both **Send** and **Receive** radar screens with live presence rings, dashed link lines, and one-tap **Disconnect**.
+  - Full-screen **Scan to connect** QR screen accessible from both **Send** and **Receive** radars, plus an edge-to-edge CameraX corner-bracket QR scanner.
+- **Share CopyFi**: Dedicated install-QR screen with **More sharing options** (native Android link share sheet) and offline APK sharing via `FileProvider`.
+- **Transfer History**: Dedicated **Sent** and **Received** tabs with live progress (pause/resume/cancel), **View storage location**, auto-clear sent items, and automatic disconnect after successful transfers.
+- **Privacy & End-to-End Security**:
+  - No IPs, ports, raw URLs, or cryptographic algorithm jargon exposed on the main UI.
+  - Automatic key exchange with 6-digit verification code during pairing, authenticated requests, and encrypted resumable 1 MiB transfer blocks.
+  - Optional PIN protection and one-tap browser approval for Web Drop; `android:allowBackup="false"` keeps keys and session data off cloud backups.
+- **Resumable & Verified Transfers**: Byte-offset resume across interruptions and optional integrity verification.
 - **On-Demand Remote PC Files**: Browse, preview, upload to, and download from shared folders exposed by a paired CopyFi Desktop peer (plus built-in **WebDAV** endpoint for local mounts).
 - **Android Share Sheet Integration**: Send files or links straight to CopyFi via `ACTION_SEND` / `ACTION_SEND_MULTIPLE`.
 - **Foreground Background Service**: Keeps transfers and receiving active while minimized, with Android 15–17 `dataSync` `onTimeout` handling.

@@ -446,7 +446,11 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         )
     }
 
-    fun connectByQrOrHost(rawInput: String, autoPair: Boolean = true) {
+    fun connectByQrOrHost(
+        rawInput: String,
+        autoPair: Boolean = true,
+        onPaired: ((PairedSession) -> Unit)? = null,
+    ) {
         val raw = rawInput.trim()
         if (raw.isEmpty()) return
         workerPool.execute {
@@ -481,8 +485,9 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
                         if (existing != null) {
                             setActiveSession(existing.session_id)
                             notifyToast("info", "Already connected to ${peer.device_name}")
+                            onPaired?.invoke(existing)
                         } else {
-                            initiateHandshake(peer.host, peer.share_port)
+                            initiateHandshake(peer.host, peer.share_port, onPaired = onPaired)
                         }
                     }
                     if (pin.isNotBlank()) {
@@ -858,7 +863,12 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         }
     }
 
-    fun initiateHandshake(host: String, port: Int, requestedRoles: List<String> = listOf("receive", "browse", "send")) {
+    fun initiateHandshake(
+        host: String,
+        port: Int,
+        requestedRoles: List<String> = listOf("receive", "browse", "send"),
+        onPaired: ((PairedSession) -> Unit)? = null,
+    ) {
         val localId = SecurityCrypto.randomHex(6)
         workerPool.execute {
             try {
@@ -888,7 +898,9 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
                 rebuildLanDevices()
                 addLog("ok", "Connected & paired with ${sess.peer_name}")
                 notifyToast("success", "Connected to ${sess.peer_name}")
-                if ("browse" in sess.roles) {
+                if (onPaired != null) {
+                    onPaired(sess)
+                } else if ("browse" in sess.roles) {
                     loadRemoteShares(sess.peer_host, sess.peer_port, sess.peer_name, silent = true)
                 }
             } catch (_: Exception) {
@@ -902,7 +914,7 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         _outboundHandshake.value = null
     }
 
-    fun unpairSession(sessionId: String) {
+    fun unpairSession(sessionId: String, silent: Boolean = false) {
         if (sessionStore.remove(sessionId)) {
             val remaining = sessionStore.listAll()
             _pairedSessions.value = remaining
@@ -910,7 +922,9 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
                 _activeSessionId.value = remaining.firstOrNull()?.session_id.orEmpty()
             }
             rebuildLanDevices()
-            notifyToast("info", "Disconnected paired device")
+            if (!silent) {
+                notifyToast("info", "Disconnected paired device")
+            }
         }
     }
 
@@ -1367,6 +1381,36 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         _queuedItems.value = cur
     }
 
+    fun toggleQueuedSelection(item: QueuedSendItem) {
+        val cur = _queuedItems.value
+        val existingIdx = cur.indexOfFirst { sameQueuedSource(it, item) }
+        _queuedItems.value = if (existingIdx >= 0) {
+            cur.toMutableList().also { it.removeAt(existingIdx) }
+        } else {
+            cur + item.copy(included = true)
+        }
+    }
+
+    fun setQueuedSelectionBatch(items: List<QueuedSendItem>, selected: Boolean) {
+        if (items.isEmpty()) return
+        val cur = _queuedItems.value.toMutableList()
+        if (selected) {
+            for (item in items) {
+                if (cur.none { sameQueuedSource(it, item) }) {
+                    cur.add(item.copy(included = true))
+                }
+            }
+        } else {
+            cur.removeAll { existing -> items.any { sameQueuedSource(existing, it) } }
+        }
+        _queuedItems.value = cur
+    }
+
+    private fun sameQueuedSource(a: QueuedSendItem, b: QueuedSendItem): Boolean =
+        a.id == b.id ||
+            (b.filePath.isNotBlank() && a.filePath == b.filePath) ||
+            (b.uriString.isNotBlank() && a.uriString == b.uriString && a.relPath == b.relPath)
+
     fun toggleQueueItem(id: String) {
         _queuedItems.value = _queuedItems.value.map { if (it.id == id) it.copy(included = !it.included) else it }
     }
@@ -1710,14 +1754,52 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         _history.value = historyStore.list()
         refreshTransferFlows()
         if (status == "completed") {
+            val prevSessionId = prev?.session_id ?: job?.session_id.orEmpty()
+            val prevPeerId = prev?.peer_id ?: job?.peer_id.orEmpty()
+            val prevPeerPort = prev?.peer_port ?: job?.peer_port ?: 0
+            val disconnected = autoDisconnectAfterSuccess(rec, prevSessionId, prevPeerId, prevPeerPort)
             val dir = if (rec.direction == "incoming") "Received" else "Sent"
-            val msg = "$dir ${rec.file_count} item(s) (${PathUtils.formatBytes(rec.bytes_done)})"
+            val msg = "$dir ${rec.file_count} item(s) (${PathUtils.formatBytes(rec.bytes_done)})" +
+                if (disconnected) " · Disconnected" else ""
             notifyToast("success", msg)
             postAlertNotification("CopyFi Transfer Complete", msg)
         } else if (status == "failed") {
             val msg = "Transfer failed: ${error.ifBlank { "Unknown error" }}"
             notifyToast("error", msg)
         }
+    }
+
+    private fun autoDisconnectAfterSuccess(
+        rec: TransferHistoryItem,
+        sessionId: String,
+        peerId: String,
+        peerPort: Int,
+    ): Boolean {
+        val hasOtherActive = activeTransfersMap.values.any { t ->
+            (sessionId.isNotBlank() && t.session_id == sessionId) ||
+                (peerId.isNotBlank() && t.peer_id == peerId) ||
+                (rec.peer_host.isNotBlank() && t.peer_host == rec.peer_host)
+        }
+        if (hasOtherActive) return false
+
+        if (rec.transport == "web") {
+            if (rec.peer_host.isNotBlank() && webClientsMap.containsKey(rec.peer_host)) {
+                disconnectWebClient(rec.peer_host)
+                return true
+            }
+            return false
+        }
+
+        val matchingSessions = sessionStore.listAll().filter { s ->
+            (sessionId.isNotBlank() && s.session_id == sessionId) ||
+                (peerId.isNotBlank() && s.peer_id == peerId) ||
+                (rec.peer_host.isNotBlank() && s.peer_host == rec.peer_host && (peerPort <= 0 || s.peer_port == peerPort))
+        }
+        if (matchingSessions.isEmpty()) return false
+        for (sess in matchingSessions) {
+            unpairSession(sess.session_id, silent = true)
+        }
+        return true
     }
 
     private fun handleTransferCallbackEvent(ev: TransferProtocolClient.TransferCallbackEvent) {
@@ -2003,6 +2085,13 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
                 item.target_ip,
                 item.target_client_id,
             )
+            if (item.target_ip.isNotBlank() && item.target_ip != "*") {
+                val otherActive = activeTransfersMap.values.any { it.transport == "web" && it.peer_host == item.target_ip }
+                if (!otherActive && webClientsMap.containsKey(item.target_ip)) {
+                    disconnectWebClient(item.target_ip)
+                    notifyToast("success", "Sent ${item.file_count} item(s) · Disconnected")
+                }
+            }
         }
     }
 
@@ -2372,7 +2461,9 @@ class CopyFiEngine(private val context: Context) : ServerBridge {
         workerPool.execute {
             discovery.announceNow()
             val found = discovery.scanSubnet(_actualSharePort.value)
-            notifyToast("info", "Scan finished ($found device(s) found)")
+            if (found == 0 && pairedSessions.value.isEmpty() && webClients.value.isEmpty()) {
+                notifyToast("info", "No devices found on this network yet")
+            }
         }
     }
 

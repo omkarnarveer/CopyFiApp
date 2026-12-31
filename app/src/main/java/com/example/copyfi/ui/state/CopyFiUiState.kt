@@ -20,10 +20,21 @@ import com.example.copyfi.model.TransferJob
 import com.example.copyfi.model.WebClientInfo
 import com.example.copyfi.ui.components.TagTone
 
-enum class CopyFiTab(val label: String) {
-    SEND("Send"),
-    RECEIVE("Receive"),
-    HISTORY("History"),
+enum class CopyFiScreen {
+    HOME,
+    DEVICE_CLONE,
+    CLONE_EXPORT,
+    FILE_TRANSFER,
+    IPHONE_TRANSFER,
+    PC_BACKUP,
+    SEND_SELECT,
+    DEVICE_SCANNER,
+    RECEIVE,
+    SCAN_TO_CONNECT,
+    SHARE_APP,
+    HISTORY,
+    SETTINGS,
+    REMOTE_BROWSER,
 }
 
 sealed interface ConnectionBannerState {
@@ -34,7 +45,7 @@ sealed interface ConnectionBannerState {
 
 /**
  * Unified device representation merging paired sessions, live LAN peers,
- * and active Web Drop browsers without duplicate rows.
+ * and active Web Drop browsers without duplicate rows or exposed network addresses.
  */
 sealed interface DeviceItem {
     val stableKey: String
@@ -96,6 +107,7 @@ sealed interface DeviceItem {
 sealed interface CopyFiModalState {
     data object None : CopyFiModalState
     data object QrScanner : CopyFiModalState
+    data object MyQrCode : CopyFiModalState
     data object ConnectIp : CopyFiModalState
     data object SendText : CopyFiModalState
     data class RemotePreview(
@@ -113,9 +125,7 @@ enum class TreePickerPurpose {
 
 @Immutable
 data class CopyFiUiState(
-    val currentTab: CopyFiTab = CopyFiTab.SEND,
-    val showSettings: Boolean = false,
-    val showRemoteBrowser: Boolean = false,
+    val currentScreen: CopyFiScreen = CopyFiScreen.HOME,
     val modal: CopyFiModalState = CopyFiModalState.None,
     val config: AppConfig = AppConfig(),
     val primaryIp: String = "127.0.0.1",
@@ -204,34 +214,31 @@ object DeviceDirectoryMapper {
 }
 
 sealed interface CopyFiAction {
-    data class SelectTab(val tab: CopyFiTab) : CopyFiAction
-    data object OpenSettings : CopyFiAction
-    data object CloseSettings : CopyFiAction
-    data object CloseRemoteBrowser : CopyFiAction
+    data class OpenScreen(val screen: CopyFiScreen) : CopyFiAction
+    data object NavigateBack : CopyFiAction
+    data object StartSendScanner : CopyFiAction
     data class OpenModal(val modal: CopyFiModalState) : CopyFiAction
     data object CloseModal : CopyFiAction
 
     data class QueueUris(val uris: List<Uri>) : CopyFiAction
     data class QueueFolderTree(val treeUri: Uri) : CopyFiAction
+    data class ToggleQueuedSelection(val item: QueuedSendItem) : CopyFiAction
+    data class SetQueuedSelectionBatch(val items: List<QueuedSendItem>, val selected: Boolean) : CopyFiAction
+    data class StartCloneTransfer(val items: List<QueuedSendItem>) : CopyFiAction
     data class ToggleQueueItem(val id: String) : CopyFiAction
     data class RemoveQueueItem(val id: String) : CopyFiAction
     data object ClearQueue : CopyFiAction
-    data class SendQueue(val message: String = "") : CopyFiAction
-    data class SendQueueToPaired(val session: PairedSession, val message: String = "") : CopyFiAction
+    data class SendToDevice(val item: DeviceItem) : CopyFiAction
     data class SendClipboard(val text: String) : CopyFiAction
     data object RotateQr : CopyFiAction
     data class Toast(val message: String) : CopyFiAction
 
     data object ScanLan : CopyFiAction
     data class ConnectByQrOrHost(val rawInput: String) : CopyFiAction
-    data class PairLanDevice(val device: LanDevice) : CopyFiAction
-    data class SelectSession(val sessionId: String) : CopyFiAction
     data class UnpairSession(val sessionId: String) : CopyFiAction
     data class BrowsePeerShares(val host: String, val port: Int, val name: String) : CopyFiAction
-    data class SendQueueToWebClient(val device: LanDevice) : CopyFiAction
     data class DisconnectWebClient(val ip: String) : CopyFiAction
 
-    data class LoadRemoteShares(val host: String, val port: Int, val peerName: String) : CopyFiAction
     data class OpenRemoteFolder(val shareId: String, val shareName: String, val subpath: String) : CopyFiAction
     data object CloseRemoteFolder : CopyFiAction
     data class PullRemotePath(val shareId: String, val shareName: String, val subpath: String) : CopyFiAction

@@ -11,29 +11,24 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -44,10 +39,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -59,6 +60,10 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+/**
+ * Full-screen edge-to-edge QR scanner viewfinder with rounded white corner brackets
+ * matching the reference layout.
+ */
 @Composable
 fun QrScannerDialog(
     onDismiss: () -> Unit,
@@ -78,111 +83,138 @@ fun QrScannerDialog(
         if (!hasCameraPermission) permLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    var manualUrl by remember { mutableStateOf("") }
     val detected = remember { AtomicBoolean(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+                .fillMaxSize()
+                .background(Color.Black),
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text("Scan CopyFi QR Code", style = MaterialTheme.typography.titleMedium)
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
-                    }
-                }
-                Text(
-                    "Point your camera at the QR code shown inside CopyFi Desktop or another phone.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                if (hasCameraPermission) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(270.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.Black),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CameraQrPreview(
-                            lifecycleOwner = lifecycleOwner,
-                            onQrDetected = { value ->
-                                if (detected.compareAndSet(false, true)) {
-                                    onResult(value)
-                                }
-                            },
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size(190.dp)
-                                .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)),
-                        )
-                    }
-                } else {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(140.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text("Camera permission is needed to scan QR codes", style = MaterialTheme.typography.bodyMedium)
-                            Spacer(Modifier.height(8.dp))
-                            Button(onClick = { permLauncher.launch(Manifest.permission.CAMERA) }) {
-                                Text("Grant Camera Permission")
-                            }
+            if (hasCameraPermission) {
+                CameraQrPreview(
+                    lifecycleOwner = lifecycleOwner,
+                    onQrDetected = { raw ->
+                        if (detected.compareAndSet(false, true)) {
+                            onResult(raw)
                         }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = manualUrl,
-                    onValueChange = { manualUrl = it },
-                    label = { Text("Or paste connection link") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    OutlinedButton(onClick = onDismiss) { Text("Cancel") }
-                    Spacer(Modifier.size(8.dp))
-                    Button(
-                        onClick = { if (manualUrl.isNotBlank()) onResult(manualUrl.trim()) },
-                        enabled = manualUrl.isNotBlank(),
-                    ) {
-                        Text("Connect")
+                    Text(
+                        text = "Camera permission is needed to scan QR codes.",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = { permLauncher.launch(Manifest.permission.CAMERA) }) {
+                        Text("Allow camera")
                     }
                 }
             }
+
+            // Top back arrow overlay
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White,
+                    )
+                }
+            }
+
+            // Centered prompt + rounded white corner bracket viewfinder
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 74.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "Scan the QR code generated by\nCopyFi",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 24.sp,
+                    ),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                )
+                Spacer(Modifier.height(34.dp))
+                QrCornerBracketsFrame(modifier = Modifier.size(236.dp))
+            }
         }
+    }
+}
+
+@Composable
+private fun QrCornerBracketsFrame(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val strokePx = 4.5.dp.toPx()
+        val arm = size.minDimension * 0.17f
+        val r = 22.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
+
+        val corners = listOf(
+            // Top-left
+            Path().apply {
+                moveTo(0f, arm)
+                lineTo(0f, r)
+                quadraticTo(0f, 0f, r, 0f)
+                lineTo(arm, 0f)
+            },
+            // Top-right
+            Path().apply {
+                moveTo(w - arm, 0f)
+                lineTo(w - r, 0f)
+                quadraticTo(w, 0f, w, r)
+                lineTo(w, arm)
+            },
+            // Bottom-left
+            Path().apply {
+                moveTo(0f, h - arm)
+                lineTo(0f, h - r)
+                quadraticTo(0f, h, r, h)
+                lineTo(arm, h)
+            },
+            // Bottom-right
+            Path().apply {
+                moveTo(w - arm, h)
+                lineTo(w - r, h)
+                quadraticTo(w, h, w, h - r)
+                lineTo(w, h - arm)
+            },
+        )
+        for (p in corners) {
+            drawPath(path = p, color = Color.White, style = stroke)
+        }
+        // Subtle anchor point to keep Compose Canvas bounds stable
+        drawCircle(color = Color.Transparent, radius = 0.5f, center = Offset(w / 2f, h / 2f))
     }
 }
 
